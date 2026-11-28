@@ -31,6 +31,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var userInput: EditText
     private lateinit var passInput: EditText
     private lateinit var surfaceView: SurfaceView
+    private lateinit var cursorOverlay: CursorOverlayView
 
     private lateinit var server: InputServer
     private var session: FreerdpSession? = null
@@ -182,10 +183,23 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val logScroll = ScrollView(this).apply { addView(logView) }
         this.logScroll = logScroll
 
+        // RDP 画面 + カーソルオーバーレイ（SurfaceView と重ねる）
+        cursorOverlay = CursorOverlayView(this)
+        val frame = android.widget.FrameLayout(this).apply {
+            addView(surfaceView, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+            addView(cursorOverlay, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+        }
+
         root.addView(title)
         root.addView(statusView)
         root.addView(formPanel)
-        root.addView(surfaceView, LinearLayout.LayoutParams(
+        root.addView(frame, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(logScroll, LinearLayout.LayoutParams(
@@ -225,6 +239,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val s = FreerdpSession(host, user, pass, remoteW, remoteH,
             surfaceView.holder.surface, filesDir.absolutePath)
         s.listener = this
+        s.cursorListener = cursorOverlay
+        cursorOverlay.hide()
         session = s
         Thread { s.connect() }.start()
     }
@@ -268,6 +284,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 cursorX = (cursorX + o.optInt("dx") * SENSITIVITY).coerceIn(0, remoteW - 1)
                 cursorY = (cursorY + o.optInt("dy") * SENSITIVITY).coerceIn(0, remoteH - 1)
                 s.sendMouseMove(cursorX, cursorY)
+                cursorOverlay.setPos(cursorX.toFloat(), cursorY.toFloat())
             }
             "tap" -> {
                 val btn = if (o.optString("btn") == "right") 2 else 1

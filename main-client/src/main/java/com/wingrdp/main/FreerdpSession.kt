@@ -24,7 +24,25 @@ class FreerdpSession(
         fun onDisconnected(reason: String)
     }
 
+    /** マウスカーソル（pointer update）の転送先 */
+    interface CursorListener {
+        fun onCursorBitmap(
+            xor: ByteArray,
+            and: ByteArray,
+            hotX: Int,
+            hotY: Int,
+            width: Int,
+            height: Int,
+            mono: Boolean,
+        )
+
+        fun onCursorPos(x: Int, y: Int)
+        fun onCursorHide()
+        fun onCursorDefault()
+    }
+
     var listener: Listener? = null
+    var cursorListener: CursorListener? = null
 
     @Volatile
     var isConnected = false
@@ -66,6 +84,32 @@ class FreerdpSession(
         isConnected = false
         Log.i("WingRDP", "RDP 切断: $reason")
         listener?.onDisconnected(reason)
+    }
+
+    // ---- native から呼ばれるカーソル転送 ----
+
+    fun onCursorBitmap(
+        xor: ByteArray,
+        and: ByteArray,
+        hotX: Int,
+        hotY: Int,
+        width: Int,
+        height: Int,
+        mono: Boolean,
+    ) {
+        cursorListener?.onCursorBitmap(xor, and, hotX, hotY, width, height, mono)
+    }
+
+    fun onCursorPos(x: Int, y: Int) {
+        cursorListener?.onCursorPos(x, y)
+    }
+
+    fun onCursorHide() {
+        cursorListener?.onCursorHide()
+    }
+
+    fun onCursorDefault() {
+        cursorListener?.onCursorDefault()
     }
 
     // ---- native ----

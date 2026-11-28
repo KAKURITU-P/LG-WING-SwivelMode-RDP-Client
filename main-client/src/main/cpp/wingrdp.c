@@ -15,6 +15,7 @@
 #include <freerdp/input.h>
 #include <freerdp/settings.h>
 #include <freerdp/channels/channels.h>
+#include <freerdp/pointer.h>
 #include <winpr/crt.h>
 #include <winpr/wlog.h>
 #include <winpr/collections.h>
@@ -50,6 +51,10 @@ typedef struct {
     jobject callback; /* GlobalRef of FreerdpSession */
     jmethodID onConnected;
     jmethodID onDisconnected;
+    jmethodID onCursorBitmap;
+    jmethodID onCursorPos;
+    jmethodID onCursorHide;
+    jmethodID onCursorDefault;
     volatile int running;
     volatile int alive;
     pthread_mutex_t qlock;
@@ -59,6 +64,10 @@ typedef struct {
     UINT16 lastX; /* 直近のカーソル位置（クリック時に位置情報として送る） */
     UINT16 lastY;
 } WingContext;
+
+typedef struct {
+    rdpPointer pointer;
+} wingPointer;
 
 static WingContext* g_session = NULL;
 static pthread_mutex_t g_session_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -120,6 +129,115 @@ static void wing_init_wlog(void)
     WLog_ConfigureAppender(appender, "callbacks", (void*)cb);
     WLog_SetStringLogLevel(root, "DEBUG");
     WLog_WARN(TAG, "WLog callback appender initialized");
+}
+
+/* ---- マウスカーソル（pointer update）→ Java オーバーレイへ転送 ---- */
+
+static BOOL wing_pointer_new(rdpContext* context, rdpPointer* pointer)
+{
+    WingContext* c = (WingContext*)context;
+    JNIEnv* env = NULL;
+    int attached = 0;
+    if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
+        if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) != JNI_OK)
+            return TRUE;
+        attached = 1;
+    }
+    if (c->callback && c->onCursorBitmap) {
+        jbyteArray xorArr = (*env)->NewByteArray(env, (jsize)pointer->lengthXorMask);
+        if (xorArr && pointer->lengthXorMask > 0)
+            (*env)->SetByteArrayRegion(env, xorArr, 0, (jsize)pointer->lengthXorMask,
+                                       (const jbyte*)pointer->xorMaskData);
+        jbyteArray andArr = (*env)->NewByteArray(env, (jsize)pointer->lengthAndMask);
+        if (andArr && pointer->lengthAndMask > 0)
+            (*env)->SetByteArrayRegion(env, andArr, 0, (jsize)pointer->lengthAndMask,
+                                       (const jbyte*)pointer->andMaskData);
+        (*env)->CallVoidMethod(env, c->callback, c->onCursorBitmap,
+                               xorArr, andArr,
+                               (jint)pointer->xPos, (jint)pointer->yPos,
+                               (jint)pointer->width, (jint)pointer->height,
+                               (jboolean)(pointer->xorBpp <= 8));
+        if (xorArr)
+            (*env)->DeleteLocalRef(env, xorArr);
+        if (andArr)
+            (*env)->DeleteLocalRef(env, andArr);
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionClear(env);
+    }
+    if (attached)
+        (*c->vm)->DetachCurrentThread(c->vm);
+    return TRUE;
+}
+
+static void wing_pointer_free(rdpContext* context, rdpPointer* pointer)
+{
+}
+
+static int wing_pointer_set(rdpContext* context, const rdpPointer* pointer)
+{
+    /* New 時点でデータは Java 側に転送済み。Set は表示の切替を意味するが
+     * Java 側は直近ビットマップを保持するため追加処理は不要 */
+    return TRUE;
+}
+
+static BOOL wing_pointer_set_position(rdpContext* context, UINT32 x, UINT32 y)
+{
+    WingContext* c = (WingContext*)context;
+    JNIEnv* env = NULL;
+    int attached = 0;
+    if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
+        if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) != JNI_OK)
+            return TRUE;
+        attached = 1;
+    }
+    if (c->callback && c->onCursorPos) {
+        (*env)->CallVoidMethod(env, c->callback, c->onCursorPos, (jint)x, (jint)y);
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionClear(env);
+    }
+    if (attached)
+        (*c->vm)->DetachCurrentThread(c->vm);
+    return TRUE;
+}
+
+static BOOL wing_pointer_set_null(rdpContext* context)
+{
+    WingContext* c = (WingContext*)context;
+    JNIEnv* env = NULL;
+    int attached = 0;
+    if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
+        if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) != JNI_OK)
+            return TRUE;
+        attached = 1;
+    }
+    if (c->callback && c->onCursorHide) {
+        (*env)->CallVoidMethod(env, c->callback, c->onCursorHide);
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionClear(env);
+    }
+    if (attached)
+        (*c->vm)->DetachCurrentThread(c->vm);
+    return TRUE;
+}
+
+static BOOL wing_pointer_set_default(rdpContext* context)
+{
+    WingContext* c = (WingContext*)context;
+    JNIEnv* env = NULL;
+    int attached = 0;
+    if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
+        if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) != JNI_OK)
+            return TRUE;
+        attached = 1;
+    }
+    if (c->callback && c->onCursorDefault) {
+        (*env)->CallVoidMethod(env, c->callback, c->onCursorDefault);
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionClear(env);
+    }
+    if (attached)
+        (*c->vm)->DetachCurrentThread(c->vm);
+    return TRUE;
 }
 
 /* ---- FreeRDP コールバック ---- */
@@ -202,6 +320,20 @@ static BOOL wing_post_connect(freerdp* instance)
 
     instance->update->BeginPaint = wing_begin_paint;
     instance->update->EndPaint = wing_end_paint;
+
+    /* マウスカーソルのコールバックを登録 */
+    {
+        rdpPointer p = { 0 };
+        p.size = sizeof(wingPointer);
+        p.New = wing_pointer_new;
+        p.Free = wing_pointer_free;
+        p.Set = wing_pointer_set;
+        p.SetPosition = wing_pointer_set_position;
+        p.SetNull = wing_pointer_set_null;
+        p.SetDefault = wing_pointer_set_default;
+        graphics_register_pointer(instance->context->graphics, &p);
+    }
+
     LOGI("post_connect: desktop %ux%u",
          freerdp_settings_get_uint32(instance->context->settings, FreeRDP_DesktopWidth),
          freerdp_settings_get_uint32(instance->context->settings, FreeRDP_DesktopHeight));
@@ -437,6 +569,11 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
     c->onConnected = (*env)->GetMethodID(env, cls, "onConnected", "()V");
     c->onDisconnected = (*env)->GetMethodID(env, cls, "onDisconnected",
                                             "(Ljava/lang/String;)V");
+    c->onCursorBitmap = (*env)->GetMethodID(env, cls, "onCursorBitmap",
+                                            "([B[BIIIIZ)V");
+    c->onCursorPos = (*env)->GetMethodID(env, cls, "onCursorPos", "(II)V");
+    c->onCursorHide = (*env)->GetMethodID(env, cls, "onCursorHide", "()V");
+    c->onCursorDefault = (*env)->GetMethodID(env, cls, "onCursorDefault", "()V");
     (*env)->DeleteLocalRef(env, cls);
     if (!c->onConnected || !c->onDisconnected) {
         LOGE("nativeConnect: GetMethodID failed");
