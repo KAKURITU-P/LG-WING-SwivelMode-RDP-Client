@@ -100,48 +100,47 @@ object KeyLayout {
         KeyDef("Ent", 0x1C, 1.5f),
     )
 
-    // ---- Fn レイヤー（F 群／矢印／ショートカット。行構成は通常と同じ）----
+    // ---- Fn レイヤー（F 群／矢印／編集キー集約。重複なし）----
+    // 行 4・5 は通常と同一（Fn ON 中も英字・Space・Ent が使える）
 
     /** 行 1（11 キー）: Esc + F1〜F10 */
     val fnRowNumber = listOf(
-        KeyDef("Esc", 0x01, 1.4f),
+        KeyDef("Esc", 0x01),
         KeyDef("F1", 0x3B), KeyDef("F2", 0x3C), KeyDef("F3", 0x3D),
         KeyDef("F4", 0x3E), KeyDef("F5", 0x3F), KeyDef("F6", 0x40),
         KeyDef("F7", 0x41), KeyDef("F8", 0x42), KeyDef("F9", 0x43),
         KeyDef("F10", 0x44),
     )
 
-    /** 行 2（11 キー）: F11/F12 + 修飾 + 矢印 + 編集 */
+    /** 行 2（11 キー）: F11/F12 + 矢印群 + 編集キー */
     val fnRowQ = listOf(
-        KeyDef("F11", 0x57, 1.5f), KeyDef("F12", 0x58),
-        KeyDef("Win", 0x5B, isModifier = true), KeyDef("Alt", 0x38, isModifier = true),
+        KeyDef("F11", 0x57), KeyDef("F12", 0x58),
         KeyDef("←", 0x4B), KeyDef("↑", 0x48), KeyDef("↓", 0x50), KeyDef("→", 0x4D),
-        KeyDef("Del", 0x53), KeyDef("Ins", 0x52),
-    )
-
-    /** 行 3（13 キー）: Caps/Tab + 編集キー群 */
-    val fnRowA = listOf(
-        KeyDef("", -1, 0.9f),
-        KeyDef("Caps", 0x3A, 1.2f), KeyDef("Tab", 0x0F, 1.2f),
-        KeyDef("→", 0x4D),
-        KeyDef("Del", 0x53), KeyDef("Ins", 0x52),
         KeyDef("Home", 0x47), KeyDef("End", 0x4F), KeyDef("PgUp", 0x49), KeyDef("PgDn", 0x51),
-        KeyDef("BS", 0x0E), KeyDef("Esc", 0x01),
-        KeyDef("", -1, 0.9f),
+        KeyDef("Del", 0x53),
     )
 
-    /** 行 4（12 キー）: 修飾・入力キーの利便配置 */
+    /** 行 3（13 キー）: spacer + Ins/Caps/Tab/Win/Alt/BS + 余白 */
+    val fnRowA = listOf(
+        KeyDef("", -1, 1.2f),
+        KeyDef("Ins", 0x52), KeyDef("Caps", 0x3A), KeyDef("Tab", 0x0F),
+        KeyDef("Win", 0x5B, isModifier = true), KeyDef("Alt", 0x38, isModifier = true),
+        KeyDef("BS", 0x0E),
+        KeyDef("", -1, 1.2f), KeyDef("", -1, 1.2f), KeyDef("", -1, 1.2f),
+        KeyDef("", -1, 1.2f), KeyDef("", -1, 1.2f), KeyDef("", -1, 1.2f),
+    )
+
+    /** 行 4（12 キー）: 通常と同一（Fn ON 中も英字入力可） */
     val fnRowZ = listOf(
-        KeyDef("Shift", 0x2A, 1.5f, isModifier = true),
-        KeyDef("Win", 0x5B, isModifier = true),
-        KeyDef("Ctrl", 0x1D, isModifier = true),
-        KeyDef("Alt", 0x38, isModifier = true),
-        KeyDef("Space", 0x39), KeyDef("Ent", 0x1C),
-        KeyDef("BS", 0x0E), KeyDef("Esc", 0x01), KeyDef("Tab", 0x0F),
-        KeyDef("F10", 0x44), KeyDef("F11", 0x57), KeyDef("F12", 0x58),
+        KeyDef("Shift", 0x2A, 2.0f, isModifier = true),
+        KeyDef("Z", 0x2C), KeyDef("X", 0x2D), KeyDef("C", 0x2E),
+        KeyDef("V", 0x2F), KeyDef("B", 0x30), KeyDef("N", 0x31),
+        KeyDef("M", 0x32),
+        KeyDef(",", 0x33), KeyDef(".", 0x34), KeyDef("/", 0x35),
+        KeyDef("BS", 0x0E, 1.5f),
     )
 
-    /** 行 5（4 キー）: 通常と同じ */
+    /** 行 5（4 キー）: 通常と同一 */
     val fnRowBottom = listOf(
         KeyDef("Alt", 0x38, 1.2f, isModifier = true),
         KeyDef("Win", 0x5B, 1.2f, isModifier = true),
