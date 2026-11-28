@@ -1,6 +1,12 @@
 .gradle/
 build/
+.cxx/
+main-client/.cxx/
+input-pad/.cxx/
 local.properties
 *.apk
 *.aab
 .zcode/
+_downloads/
+conn.json
+_screen.png
