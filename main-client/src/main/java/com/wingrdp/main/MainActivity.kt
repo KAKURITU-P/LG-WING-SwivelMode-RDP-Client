@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var statusView: TextView
     private lateinit var logView: TextView
     private lateinit var logScroll: ScrollView
+    private lateinit var formScroll: ScrollView
     private lateinit var formPanel: LinearLayout
     private lateinit var hostInput: EditText
     private lateinit var userInput: EditText
@@ -34,6 +35,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var profileNameInput: EditText
     private lateinit var surfaceView: SurfaceView
     private lateinit var cursorOverlay: CursorOverlayView
+    private lateinit var disconnectButton: Button
 
     private var profiles: MutableList<ProfileStore.Profile> = mutableListOf()
 
@@ -55,6 +57,18 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 縦画面（回転モード解除中）はスイベル案内のみを表示する
+        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+            val guide = android.widget.ImageView(this).apply {
+                setImageResource(R.drawable.swivel_guide)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(Color.parseColor("#101418"))
+            }
+            setContentView(guide)
+            return
+        }
+
         buildUi()
 
         server = InputServer(listener = this)
@@ -201,6 +215,9 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             addView(padButton)
         }
 
+        // フォームは縦画面でも見切れないようスクロール可能に
+        formScroll = ScrollView(this).apply { addView(formPanel) }
+
         // ---- RDP 表示領域 ----
         surfaceView = SurfaceView(this).apply {
             visibility = View.GONE
@@ -231,6 +248,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
         // RDP 画面 + カーソルオーバーレイ（SurfaceView と重ねる）
         cursorOverlay = CursorOverlayView(this)
+        disconnectButton = Button(this).apply {
+            text = "切断"
+            textSize = 12f
+            visibility = View.GONE
+            setOnClickListener { session?.disconnect() }
+        }
         val frame = android.widget.FrameLayout(this).apply {
             addView(surfaceView, android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
@@ -240,11 +263,18 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             ))
+            addView(disconnectButton, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP or android.view.Gravity.END
+            ).apply { setMargins(16, 16, 16, 16) })
         }
 
         root.addView(title)
         root.addView(statusView)
-        root.addView(formPanel)
+        root.addView(formScroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.35f
+        ))
         root.addView(frame, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -316,9 +346,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         // 全画面化: リモート解像度を SurfaceView の実サイズに合わせるため
         titleView.visibility = View.GONE
         statusView.visibility = View.GONE
-        formPanel.visibility = View.GONE
+        formScroll.visibility = View.GONE
         logScroll.visibility = View.GONE
         surfaceView.visibility = View.VISIBLE
+        disconnectButton.visibility = View.VISIBLE
 
         surfaceView.post {
             val w = surfaceView.width
@@ -476,9 +507,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     override fun onDisconnected(reason: String) = runOnUiThread {
         appendLog("RDP 切断: $reason")
         surfaceView.visibility = View.GONE
+        disconnectButton.visibility = View.GONE
         titleView.visibility = View.VISIBLE
         statusView.visibility = View.VISIBLE
-        formPanel.visibility = View.VISIBLE
+        formScroll.visibility = View.VISIBLE
         logScroll.visibility = View.VISIBLE
         session = null
     }

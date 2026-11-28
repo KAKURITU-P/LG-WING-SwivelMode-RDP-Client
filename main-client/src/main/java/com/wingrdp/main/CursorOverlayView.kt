@@ -39,6 +39,9 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
     }
 
     fun setPos(x: Float, y: Float) {
+        // カーソルは標準矢印固定（サーバー送来のカーソルビットマップは使用しない）
+        if (cursor == null)
+            cursor = defaultArrow()
         posX = x
         posY = y
         visible = true
@@ -59,9 +62,7 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
         width: Int,
         height: Int,
     ) {
-        val bmp = buildCursor(rgba, width, height)
-        if (bmp != null)
-            setCursor(bmp, hotX, hotY)
+        // 標準矢印固定のためサーバー送来のビットマップは無視
     }
 
     override fun onCursorPos(x: Int, y: Int) = setPos(x.toFloat(), y.toFloat())
