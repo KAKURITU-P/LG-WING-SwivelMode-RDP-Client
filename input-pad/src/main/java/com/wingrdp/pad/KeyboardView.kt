@@ -95,6 +95,10 @@ class KeyboardView @JvmOverloads constructor(
             for (c in defs.indices) {
                 val key = defs[c]
                 val kw = key.weight / totalWeight * w
+                if (key.scancode < 0) {
+                    x += kw
+                    continue
+                }
                 val isPressed = r == pressedRow && c == pressedCol
                 rect.set(x + 1, top + 1, x + kw - 1, top + rowH - 1)
 

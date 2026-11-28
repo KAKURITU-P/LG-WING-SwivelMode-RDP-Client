@@ -36,116 +36,115 @@ object KeyLayout {
         0x5B, 0x5C, 0x5D,
     )
 
-    // ---- 通常レイヤー（Gboard 風ベース: 数字行広め、記号は長押し入力）----
+    // ---- 通常レイヤー（Gboard 配置準拠）----
+    // spacer（scancode < 0）は描画・入力なしの余白
 
-    /** 1行目（13 キー）: Esc + 数字段（広め） + BS。記号(- ^ ￥)は英字キーの長押しで入力 */
+    /** 行 1（10 キー）: 数字のみ */
     val rowNumber = listOf(
-        KeyDef("Esc", 0x01, 1.2f),
-        KeyDef("1", 0x02, 1.2f), KeyDef("2", 0x03, 1.2f), KeyDef("3", 0x04, 1.2f),
-        KeyDef("4", 0x05, 1.2f), KeyDef("5", 0x06, 1.2f), KeyDef("6", 0x07, 1.2f),
-        KeyDef("7", 0x08, 1.2f), KeyDef("8", 0x09, 1.2f), KeyDef("9", 0x0A, 1.2f),
-        KeyDef("0", 0x0B, 1.2f),
+        KeyDef("1", 0x02), KeyDef("2", 0x03), KeyDef("3", 0x04),
+        KeyDef("4", 0x05), KeyDef("5", 0x06), KeyDef("6", 0x07),
+        KeyDef("7", 0x08), KeyDef("8", 0x09), KeyDef("9", 0x0A),
+        KeyDef("0", 0x0B),
+    )
+
+    /** 行 2（10 キー）: 英字（長押しで記号、Gboard 割当準拠） */
+    val rowQ = listOf(
+        KeyDef("Q", 0x10, symLabel = "%", symSc = 0x06, symShift = true),
+        KeyDef("W", 0x11, symLabel = "￥", symSc = 0x7D),
+        KeyDef("E", 0x12, symLabel = "|", symSc = 0x7D, symShift = true),
+        KeyDef("R", 0x13, symLabel = "^", symSc = 0x0D),
+        KeyDef("T", 0x14, symLabel = "[", symSc = 0x1B),
+        KeyDef("Y", 0x15, symLabel = "]", symSc = 0x2B),
+        KeyDef("U", 0x16, symLabel = "<", symSc = 0x33, symShift = true),
+        KeyDef("I", 0x17, symLabel = ">", symSc = 0x34, symShift = true),
+        KeyDef("O", 0x18, symLabel = "{", symSc = 0x1B, symShift = true),
+        KeyDef("P", 0x19, symLabel = "}", symSc = 0x2B, symShift = true),
+    )
+
+    /** 行 3（spacer + 9 キー + spacer）: 英字（長押しで記号） */
+    val rowA = listOf(
+        KeyDef("", -1, 0.9f),
+        KeyDef("A", 0x1E, symLabel = "@", symSc = 0x1A),
+        KeyDef("S", 0x1F, symLabel = "#", symSc = 0x04, symShift = true),
+        KeyDef("D", 0x20, symLabel = "$", symSc = 0x05, symShift = true),
+        KeyDef("F", 0x21, symLabel = "-", symSc = 0x0C),
+        KeyDef("G", 0x22, symLabel = "&", symSc = 0x07, symShift = true),
+        KeyDef("H", 0x23, symLabel = "_", symSc = 0x0D, symShift = true),
+        KeyDef("J", 0x24, symLabel = "+", symSc = 0x0C, symShift = true),
+        KeyDef("K", 0x25, symLabel = "(", symSc = 0x09, symShift = true),
+        KeyDef("L", 0x26, symLabel = ")", symSc = 0x0A, symShift = true),
+        KeyDef("", -1, 0.9f),
+    )
+
+    /** 行 4（9 キー）: Shift + 英字（長押しで記号）+ BS */
+    val rowZ = listOf(
+        KeyDef("Shift", 0x2A, 1.5f, isModifier = true),
+        KeyDef("Z", 0x2C),
+        KeyDef("X", 0x2D, symLabel = "\"", symSc = 0x03, symShift = true),
+        KeyDef("C", 0x2E),
+        KeyDef("V", 0x2F, symLabel = ":", symSc = 0x28),
+        KeyDef("B", 0x30, symLabel = ";", symSc = 0x27),
+        KeyDef("N", 0x31, symLabel = "!", symSc = 0x02, symShift = true),
+        KeyDef("M", 0x32, symLabel = "?", symSc = 0x35, symShift = true),
         KeyDef("BS", 0x0E, 1.5f),
     )
 
-    /** 2行目（11 キー）: Tab + 英字のみ（記号は長押しで入力） */
-    val rowQ = listOf(
-        KeyDef("Tab", 0x0F, 1.5f),
-        KeyDef("Q", 0x10, 1.2f, symLabel = "%", symSc = 0x06, symShift = true),
-        KeyDef("W", 0x11, 1.2f, symLabel = "￥", symSc = 0x7D),
-        KeyDef("E", 0x12, 1.2f, symLabel = "|", symSc = 0x7D, symShift = true),
-        KeyDef("R", 0x13, 1.2f, symLabel = "^", symSc = 0x0D),
-        KeyDef("T", 0x14, 1.2f, symLabel = "[", symSc = 0x1B),
-        KeyDef("Y", 0x15, 1.2f, symLabel = "]", symSc = 0x2B),
-        KeyDef("U", 0x16, 1.2f, symLabel = "<", symSc = 0x33, symShift = true),
-        KeyDef("I", 0x17, 1.2f, symLabel = ">", symSc = 0x34, symShift = true),
-        KeyDef("O", 0x18, 1.2f, symLabel = "{", symSc = 0x1B, symShift = true),
-        KeyDef("P", 0x19, 1.2f, symLabel = "}", symSc = 0x2B, symShift = true),
-    )
-
-    /** 3行目（13 キー）: Caps + 英字（長押しで記号）+ 記号 + Ent */
-    val rowA = listOf(
-        KeyDef("Caps", 0x3A, 1.7f),
-        KeyDef("A", 0x1E, 1.2f, symLabel = "@", symSc = 0x1A),
-        KeyDef("S", 0x1F, 1.2f, symLabel = "#", symSc = 0x04, symShift = true),
-        KeyDef("D", 0x20, 1.2f, symLabel = "$", symSc = 0x05, symShift = true),
-        KeyDef("F", 0x21, 1.2f, symLabel = "-", symSc = 0x0C),
-        KeyDef("G", 0x22, 1.2f, symLabel = "&", symSc = 0x07, symShift = true),
-        KeyDef("H", 0x23, 1.2f, symLabel = "'", symSc = 0x08, symShift = true),
-        KeyDef("J", 0x24, 1.2f, symLabel = "(", symSc = 0x09, symShift = true),
-        KeyDef("K", 0x25, 1.2f, symLabel = ")", symSc = 0x0A, symShift = true),
-        KeyDef("L", 0x26, 1.2f, symLabel = "~", symSc = 0x0D, symShift = true),
-        KeyDef(";", 0x27, 0.9f), KeyDef(":", 0x28, 0.9f),
+    /** 行 5（5 キー）: Ctrl + , + Space + . + Ent（?123→Ctrl、QWERTY→Space、↵→Ent） */
+    val rowBottom = listOf(
+        KeyDef("Ctrl", 0x1D, 1.4f, isModifier = true),
+        KeyDef(",", 0x33, 1.0f),
+        KeyDef("Space", 0x39, 3.0f),
+        KeyDef(".", 0x34, 1.0f),
         KeyDef("Ent", 0x1C, 1.5f),
     )
 
-    /** 4行目（12 キー）: Shift + 英字（長押しで記号）+ 記号 */
-    val rowZ = listOf(
-        KeyDef("Shift", 0x2A, 1.5f, isModifier = true),
-        KeyDef("\\", 0x73, 0.9f),
-        KeyDef("Z", 0x2C, 1.2f),
-        KeyDef("X", 0x2D, 1.2f, symLabel = "\"", symSc = 0x03, symShift = true),
-        KeyDef("C", 0x2E, 1.2f),
-        KeyDef("V", 0x2F, 1.2f, symLabel = ":", symSc = 0x28),
-        KeyDef("B", 0x30, 1.2f, symLabel = ";", symSc = 0x27),
-        KeyDef("N", 0x31, 1.2f, symLabel = "!", symSc = 0x02, symShift = true),
-        KeyDef("M", 0x32, 1.2f, symLabel = "?", symSc = 0x35, symShift = true),
-        KeyDef(",", 0x33, 0.9f), KeyDef(".", 0x34, 0.9f), KeyDef("/", 0x35, 0.9f),
-    )
+    // ---- Fn レイヤー（RDP 用キー集約: F 群／矢印／ショートカット）----
 
-    /** 5行目（4 キー）: 左端 Ctrl + 修飾 + Space */
-    val rowBottom = listOf(
-        KeyDef("Ctrl", 0x1D, 1.4f, isModifier = true),
-        KeyDef("Win", 0x5B, 1.2f, isModifier = true),
-        KeyDef("Alt", 0x38, 1.2f, isModifier = true),
-        KeyDef("Space", 0x39, 3.2f),
-    )
-
-    // ---- Fn レイヤー（F 群／矢印／ショートカット。行構成は通常と同じ）----
-
-    /** 行 1（13 キー）: Esc + F1〜F11 + BS */
+    /** 行 1（10 キー）: Esc + F1〜F9 */
     val fnRowNumber = listOf(
-        KeyDef("Esc", 0x01, 1.2f),
-        KeyDef("F1", 0x3B, 1.0f), KeyDef("F2", 0x3C, 1.0f), KeyDef("F3", 0x3D, 1.0f),
-        KeyDef("F4", 0x3E, 1.0f), KeyDef("F5", 0x3F, 1.0f), KeyDef("F6", 0x40, 1.0f),
-        KeyDef("F7", 0x41, 1.0f), KeyDef("F8", 0x42, 1.0f), KeyDef("F9", 0x43, 1.0f),
-        KeyDef("F10", 0x44, 1.0f), KeyDef("F11", 0x57, 1.0f),
-        KeyDef("BS", 0x0E, 1.5f),
+        KeyDef("Esc", 0x01),
+        KeyDef("F1", 0x3B), KeyDef("F2", 0x3C), KeyDef("F3", 0x3D),
+        KeyDef("F4", 0x3E), KeyDef("F5", 0x3F), KeyDef("F6", 0x40),
+        KeyDef("F7", 0x41), KeyDef("F8", 0x42), KeyDef("F9", 0x43),
     )
 
-    /** 行 2（11 キー）: Tab + 編集キー + テンキー */
+    /** 行 2（10 キー）: F10〜F12 + 修飾 + Tab + 編集 + 矢印（2） */
     val fnRowQ = listOf(
-        KeyDef("Tab", 0x0F, 1.5f),
-        KeyDef("Home", 0x47, 1.0f), KeyDef("End", 0x4F, 1.0f), KeyDef("PgUp", 0x49, 1.0f), KeyDef("PgDn", 0x51, 1.0f),
-        KeyDef("Del", 0x53, 1.0f),
-        KeyDef("/", 0x35, 0.8f), KeyDef("*", 0x37, 0.8f),
-        KeyDef("7", 0x08, 1.0f), KeyDef("8", 0x09, 1.0f),
+        KeyDef("F10", 0x44), KeyDef("F11", 0x57), KeyDef("F12", 0x58),
+        KeyDef("Win", 0x5B, isModifier = true), KeyDef("Alt", 0x38, isModifier = true),
+        KeyDef("Caps", 0x3A), KeyDef("Tab", 0x0F),
+        KeyDef("←", 0x4B), KeyDef("↑", 0x48), KeyDef("↓", 0x50),
     )
 
-    /** 行 3（13 キー）: CAPS + 矢印群 + テンキー */
+    /** 行 3（spacer + 9 キー + spacer）: 矢印 + 編集キー群 */
     val fnRowA = listOf(
-        KeyDef("CAPS", 0x3A, 1.7f),
-        KeyDef("←", 0x4B, 1.0f), KeyDef("↑", 0x48, 1.0f), KeyDef("↓", 0x50, 1.0f), KeyDef("→", 0x4D, 1.0f),
-        KeyDef("4", 0x05, 1.0f), KeyDef("5", 0x06, 1.0f), KeyDef("6", 0x07, 1.0f),
-        KeyDef("9", 0x0A, 1.0f), KeyDef("0", 0x0B, 1.0f), KeyDef(".", 0x34, 0.8f),
-        KeyDef(";", 0x27, 0.75f), KeyDef(":", 0x28, 0.75f),
+        KeyDef("", -1, 0.9f),
+        KeyDef("→", 0x4D), KeyDef("Del", 0x53), KeyDef("Ins", 0x52),
+        KeyDef("Home", 0x47), KeyDef("End", 0x4F), KeyDef("PgUp", 0x49), KeyDef("PgDn", 0x51),
+        KeyDef("BS", 0x0E), KeyDef("Esc", 0x01),
+        KeyDef("", -1, 0.9f),
     )
 
-    /** 行 4（12 キー）: Shift + F12/Esc + テンキー残り + 演算 */
+    /** 行 4（9 キー）: 修飾・入力キーの利便配置 */
     val fnRowZ = listOf(
         KeyDef("Shift", 0x2A, 1.5f, isModifier = true),
-        KeyDef("F12", 0x58, 1.0f), KeyDef("Esc", 0x01, 1.0f),
-        KeyDef("-", 0x0C, 0.8f), KeyDef("+", 0x0A, 0.8f), KeyDef("*", 0x37, 0.8f), KeyDef("/", 0x35, 0.8f),
-        KeyDef("0", 0x0B, 1.0f), KeyDef(".", 0x34, 0.8f),
-        KeyDef("7", 0x08, 1.0f), KeyDef("8", 0x09, 1.0f), KeyDef("9", 0x0A, 1.0f),
+        KeyDef("Win", 0x5B, isModifier = true),
+        KeyDef("Ctrl", 0x1D, isModifier = true),
+        KeyDef("Alt", 0x38, isModifier = true),
+        KeyDef("Space", 0x39),
+        KeyDef("Ent", 0x1C),
+        KeyDef("BS", 0x0E),
+        KeyDef("Esc", 0x01),
+        KeyDef("Tab", 0x0F),
     )
 
-    /** 行 5（4 キー）: 通常と同じ */
+    /** 行 5（5 キー）: 通常と同じ */
     val fnRowBottom = listOf(
         KeyDef("Ctrl", 0x1D, 1.4f, isModifier = true),
-        KeyDef("Win", 0x5B, 1.2f, isModifier = true),
-        KeyDef("Alt", 0x38, 1.2f, isModifier = true),
-        KeyDef("Space", 0x39, 3.2f),
+        KeyDef(",", 0x33, 1.0f),
+        KeyDef("Space", 0x39, 3.0f),
+        KeyDef(".", 0x34, 1.0f),
+        KeyDef("Ent", 0x1C, 1.5f),
     )
 
     fun rows(fnMode: Boolean): List<List<KeyDef>> = if (fnMode) {
