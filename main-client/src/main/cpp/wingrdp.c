@@ -1,0 +1,562 @@
+/*
+ * WingRDP native 層: FreeRDP 2.x を JNI 経由で薄くラップする。
+ *
+ * - nativeConnect: 別スレッドで freerdp_connect + イベントループを回す
+ * - 入力はリングバッファのキューに積み、イベントループの各 tick で注入する
+ * - 描画は SoftwareGdi (RGBX32) のフレームバッファを ANativeWindow に blit
+ */
+#include <jni.h>
+#include <android/log.h>
+#include <android/native_window.h>
+#include <android/native_window_jni.h>
+
+#include <freerdp/freerdp.h>
+#include <freerdp/gdi/gdi.h>
+#include <freerdp/input.h>
+#include <freerdp/settings.h>
+#include <freerdp/channels/channels.h>
+#include <winpr/crt.h>
+#include <winpr/wlog.h>
+#include <winpr/collections.h>
+#include <winpr/synch.h>
+#include <winpr/sysinfo.h>
+#include <unistd.h>
+#include <errno.h>
+
+#include <pthread.h>
+#include <string.h>
+#include <unistd.h>
+
+#define TAG "WingRDP"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+
+#define QUEUE_CAP 256
+
+enum { MSG_KEY = 0, MSG_MOVE = 1, MSG_WHEEL = 2, MSG_BTN = 3 };
+
+/* key flags: bit0 = down, bit1 = extended */
+typedef struct {
+    UINT8 type;
+    UINT8 flags;
+    UINT16 a; /* key: scancode / move: x / wheel: dx / btn: 1=left 2=right */
+    UINT16 b; /* move: y / wheel: dy */
+} InputMsg;
+
+typedef struct {
+    rdpContext ctx; /* must be first member */
+    ANativeWindow* window;
+    JavaVM* vm;
+    jobject callback; /* GlobalRef of FreerdpSession */
+    jmethodID onConnected;
+    jmethodID onDisconnected;
+    volatile int running;
+    volatile int alive;
+    pthread_mutex_t qlock;
+    InputMsg queue[QUEUE_CAP];
+    volatile int qcount;
+    int qhead;
+} WingContext;
+
+static WingContext* g_session = NULL;
+static pthread_mutex_t g_session_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* ---- Java コールバック（セッションスレッドから呼ぶ） ---- */
+
+static JNIEnv* attach_env(WingContext* c, int* was_attached) {
+    JNIEnv* env = NULL;
+    *was_attached = 0;
+    if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) == JNI_OK)
+        return env;
+    if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) == JNI_OK) {
+        *was_attached = 1;
+        return env;
+    }
+    return NULL;
+}
+
+static void notify_connected(WingContext* c) {
+    int attached = 0;
+    JNIEnv* env = attach_env(c, &attached);
+    if (!env || !c->callback || !c->onConnected) return;
+    (*env)->CallVoidMethod(env, c->callback, c->onConnected);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    if (attached) (*c->vm)->DetachCurrentThread(c->vm);
+}
+
+static void notify_disconnected(WingContext* c, const char* reason) {
+    int attached = 0;
+    JNIEnv* env = attach_env(c, &attached);
+    if (!env || !c->callback || !c->onDisconnected) return;
+    jstring jreason = (*env)->NewStringUTF(env, reason ? reason : "unknown");
+    (*env)->CallVoidMethod(env, c->callback, c->onDisconnected, jreason);
+    (*env)->DeleteLocalRef(env, jreason);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    if (attached) (*c->vm)->DetachCurrentThread(c->vm);
+}
+
+/* ---- WLog を logcat に転送（FreeRDP 内部のエラーを見るため） ---- */
+
+static BOOL wing_wlog_msg(const wLogMessage* msg)
+{
+    if (msg->TextString)
+        __android_log_print(ANDROID_LOG_INFO, "FreeRDP", "%s", msg->TextString);
+    return TRUE;
+}
+
+static void wing_init_wlog(void)
+{
+    wLog* root = WLog_GetRoot();
+    WLog_SetLogAppenderType(root, WLOG_APPENDER_CALLBACK);
+    wLogAppender* appender = WLog_GetLogAppender(root);
+    if (!appender)
+        return;
+    wLogCallbacks* cb = (wLogCallbacks*)calloc(1, sizeof(wLogCallbacks));
+    if (!cb)
+        return;
+    cb->message = wing_wlog_msg;
+    WLog_ConfigureAppender(appender, "callbacks", (void*)cb);
+    WLog_SetStringLogLevel(root, "DEBUG");
+    WLog_WARN(TAG, "WLog callback appender initialized");
+}
+
+/* ---- FreeRDP コールバック ---- */
+
+static BOOL wing_pre_connect(freerdp* instance)
+{
+    rdpSettings* s = instance->context->settings;
+    /* Windows 標準 RDP に対して標準的なセキュリティ層を許可 */
+    freerdp_settings_set_bool(s, FreeRDP_NlaSecurity, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_TlsSecurity, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_RdpSecurity, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_AutoLogonEnabled, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, TRUE);
+    return TRUE;
+}
+
+/* Windows 標準 RDP は自己署名証明書を使うため、このセッションでは無条件に受け入れる */
+static DWORD wing_verify_cert(freerdp* instance, const char* host, UINT16 port,
+                              const char* common_name, const char* subject,
+                              const char* issuer, const char* fingerprint, DWORD flags)
+{
+    LOGI("cert: subject=%s issuer=%s fp=%s", subject ? subject : "",
+         issuer ? issuer : "", fingerprint ? fingerprint : "");
+    return 2;
+}
+
+static BOOL wing_authenticate(freerdp* instance, char** username, char** password, char** domain)
+{
+    rdpSettings* s = instance->context->settings;
+    const char* u = freerdp_settings_get_string(s, FreeRDP_Username);
+    const char* p = freerdp_settings_get_string(s, FreeRDP_Password);
+    const char* d = freerdp_settings_get_string(s, FreeRDP_Domain);
+    *username = strdup(u ? u : "");
+    *password = strdup(p ? p : "");
+    *domain = strdup(d ? d : "");
+    return TRUE;
+}
+
+static BOOL wing_begin_paint(rdpContext* context)
+{
+    return TRUE;
+}
+
+static BOOL wing_end_paint(rdpContext* context)
+{
+    WingContext* c = (WingContext*)context;
+    rdpGdi* g = context->gdi;
+    if (!c->window || !g || !g->primary || !g->primary->hdc)
+        return TRUE;
+
+    const UINT32 width = g->width;
+    const UINT32 height = g->height;
+    const BYTE* src = g->primary_buffer;
+    if (!src || width == 0 || height == 0)
+        return TRUE;
+
+    if (ANativeWindow_setBuffersGeometry(c->window, (int)width, (int)height,
+                                         WINDOW_FORMAT_RGBX_8888) < 0)
+        return TRUE;
+
+    ANativeWindow_Buffer buf;
+    if (ANativeWindow_lock(c->window, &buf, NULL) != 0)
+        return TRUE;
+
+    BYTE* dst = (BYTE*)buf.bits;
+    const UINT32 dstStride = (UINT32)buf.stride * 4;
+    for (UINT32 y = 0; y < height; y++) {
+        memcpy(dst + (size_t)y * dstStride, src + (size_t)y * width * 4,
+               (size_t)width * 4);
+    }
+    ANativeWindow_unlockAndPost(c->window);
+    return TRUE;
+}
+
+static BOOL wing_post_connect(freerdp* instance)
+{
+    WingContext* c = (WingContext*)instance->context;
+    if (!gdi_init(instance, PIXEL_FORMAT_RGBX32))
+        return FALSE;
+
+    instance->update->BeginPaint = wing_begin_paint;
+    instance->update->EndPaint = wing_end_paint;
+    LOGI("post_connect: desktop %ux%u",
+         freerdp_settings_get_uint32(instance->context->settings, FreeRDP_DesktopWidth),
+         freerdp_settings_get_uint32(instance->context->settings, FreeRDP_DesktopHeight));
+    return TRUE;
+}
+
+/* ---- 入力キュー ---- */
+
+static void queue_push(WingContext* c, const InputMsg* m)
+{
+    pthread_mutex_lock(&c->qlock);
+    if (c->qcount < QUEUE_CAP) {
+        int tail = (c->qhead + c->qcount) % QUEUE_CAP;
+        c->queue[tail] = *m;
+        c->qcount++;
+    } else {
+        /* 満杯時は最古を捨てて最新を優先（マウス移動の追従性） */
+        c->qhead = (c->qhead + 1) % QUEUE_CAP;
+        int tail = (c->qhead + QUEUE_CAP - 1) % QUEUE_CAP;
+        c->queue[tail] = *m;
+    }
+    pthread_mutex_unlock(&c->qlock);
+}
+
+static void drain_queue(WingContext* c)
+{
+    freerdp* instance = c->ctx.instance;
+    rdpInput* input = instance->input;
+    for (;;) {
+        pthread_mutex_lock(&c->qlock);
+        if (c->qcount == 0) {
+            pthread_mutex_unlock(&c->qlock);
+            return;
+        }
+        InputMsg m = c->queue[c->qhead];
+        c->qhead = (c->qhead + 1) % QUEUE_CAP;
+        c->qcount--;
+        pthread_mutex_unlock(&c->qlock);
+
+        switch (m.type) {
+        case MSG_KEY: {
+            UINT16 flags = (m.flags & 1) ? KBD_FLAGS_DOWN : KBD_FLAGS_RELEASE;
+            if (m.flags & 2)
+                flags |= KBD_FLAGS_EXTENDED;
+            freerdp_input_send_keyboard_event(input, flags, m.a);
+            break;
+        }
+        case MSG_MOVE:
+            freerdp_input_send_mouse_event(input, PTR_FLAGS_MOVE,
+                                           (UINT16)m.a, (UINT16)m.b);
+            break;
+        case MSG_WHEEL: {
+            int dx = (INT16)m.a;
+            int dy = (INT16)m.b;
+            if (dy != 0) {
+                UINT16 flags = PTR_FLAGS_WHEEL;
+                int steps = dy < 0 ? -dy : dy;
+                if (steps > 255) steps = 255;
+                if (dy < 0) flags |= PTR_FLAGS_WHEEL_NEGATIVE;
+                flags |= (UINT16)steps;
+                freerdp_input_send_mouse_event(input, flags, 0, 0);
+            }
+            if (dx != 0) {
+                UINT16 flags = PTR_FLAGS_HWHEEL;
+                int steps = dx < 0 ? -dx : dx;
+                if (steps > 255) steps = 255;
+                if (dx < 0) flags |= PTR_FLAGS_WHEEL_NEGATIVE;
+                flags |= (UINT16)steps;
+                freerdp_input_send_mouse_event(input, flags, 0, 0);
+            }
+            break;
+        }
+        case MSG_BTN: {
+            UINT16 flags = (m.a == 1) ? PTR_FLAGS_BUTTON1 : PTR_FLAGS_BUTTON2;
+            if (m.flags & 1)
+                flags |= PTR_FLAGS_DOWN;
+            freerdp_input_send_mouse_event(input, flags, 0, 0);
+            break;
+        }
+        }
+    }
+}
+
+/* ---- セッションスレッド ---- */
+
+static void destroy_session(WingContext* c, JNIEnv* env)
+{
+    if (c->window) {
+        ANativeWindow_release(c->window);
+        c->window = NULL;
+    }
+    if (c->callback && env) {
+        (*env)->DeleteGlobalRef(env, c->callback);
+        c->callback = NULL;
+    }
+    pthread_mutex_destroy(&c->qlock);
+    free(c);
+    pthread_mutex_lock(&g_session_lock);
+    if (g_session == c)
+        g_session = NULL;
+    pthread_mutex_unlock(&g_session_lock);
+}
+
+static void* session_thread(void* arg)
+{
+    WingContext* c = (WingContext*)arg;
+    freerdp* instance = c->ctx.instance;
+    JNIEnv* env = NULL;
+    int attached = 0;
+    char reason[128] = "disconnected";
+
+    if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) == JNI_OK)
+        attached = 1;
+
+    LOGI("connecting to session...");
+    if (freerdp_connect(instance)) {
+        c->running = 1;
+        notify_connected(c);
+        while (c->running) {
+            if (!freerdp_check_event_handles(&c->ctx)) {
+                snprintf(reason, sizeof(reason), "connection error");
+                LOGE("freerdp_check_event_handles failed");
+                break;
+            }
+            drain_queue(c);
+        }
+        freerdp_disconnect(instance);
+    } else {
+        UINT32 err = freerdp_get_last_error(&c->ctx);
+        snprintf(reason, sizeof(reason), "connect failed (error=0x%08X)", err);
+        LOGE("freerdp_connect failed: 0x%08X", err);
+    }
+
+    notify_disconnected(c, reason);
+
+    freerdp_context_free(instance);
+    freerdp_free(instance);
+    c->alive = 0;
+    destroy_session(c, env);
+    if (attached)
+        (*c->vm)->DetachCurrentThread(c->vm);
+    return NULL;
+}
+
+/* ---- JNI ---- */
+
+JNIEXPORT jint JNICALL
+Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jobject surface,
+                                                   jstring host, jstring username,
+                                                   jstring password, jint width, jint height,
+                                                   jstring dataDir)
+{
+    /* FreeRDP の settings_new は HOME / XDG_* 環境変数を要求する。
+     * Android アプリプロセスにはこれらが無いため、アプリの filesDir を設定する。 */
+    if (dataDir) {
+        const char* dd = (*env)->GetStringUTFChars(env, dataDir, NULL);
+        if (dd) {
+            if (!getenv("HOME"))
+                setenv("HOME", dd, 1);
+            char buf[512];
+            snprintf(buf, sizeof(buf), "%s/.config", dd);
+            if (!getenv("XDG_CONFIG_HOME"))
+                setenv("XDG_CONFIG_HOME", buf, 1);
+            snprintf(buf, sizeof(buf), "%s/.local/share", dd);
+            if (!getenv("XDG_DATA_HOME"))
+                setenv("XDG_DATA_HOME", buf, 1);
+            snprintf(buf, sizeof(buf), "%s/.cache", dd);
+            if (!getenv("XDG_CACHE_HOME"))
+                setenv("XDG_CACHE_HOME", buf, 1);
+            (*env)->ReleaseStringUTFChars(env, dataDir, dd);
+        }
+    }
+
+    wing_init_wlog(); /* FreeRDP 内部ログを logcat に転送 */
+
+    pthread_mutex_lock(&g_session_lock);
+    WingContext* old = g_session;
+    if (old) {
+        old->running = 0;
+        pthread_mutex_unlock(&g_session_lock);
+        /* 旧セッションの終了を待つ（最大 3 秒） */
+        for (int i = 0; i < 60 && old->alive; i++)
+            usleep(50000);
+        pthread_mutex_lock(&g_session_lock);
+        if (g_session == old) {
+            /* スレッドが終わらなかった場合は諦めて上書き */
+            g_session = NULL;
+            old->alive = 0;
+        }
+        pthread_mutex_unlock(&g_session_lock);
+    }
+    pthread_mutex_unlock(&g_session_lock);
+
+    freerdp* instance = freerdp_new();
+    if (!instance) {
+        LOGE("nativeConnect: freerdp_new failed");
+        return -1;
+    }
+    instance->ContextSize = sizeof(WingContext);
+    instance->PreConnect = wing_pre_connect;
+    instance->PostConnect = wing_post_connect;
+    instance->Authenticate = wing_authenticate;
+    instance->VerifyCertificateEx = wing_verify_cert;
+
+    if (!freerdp_context_new(instance)) {
+        LOGE("nativeConnect: freerdp_context_new failed");
+        freerdp_free(instance);
+        return -1;
+    }
+
+    /* freerdp_context_new が確保した context を WingContext として使う
+     * （別途 calloc すると FreeRDP 内部の context と乖離して壊れる） */
+    WingContext* c = (WingContext*)instance->context;
+    pthread_mutex_init(&c->qlock, NULL);
+
+    if ((*env)->GetJavaVM(env, &c->vm) != JNI_OK) {
+        LOGE("nativeConnect: GetJavaVM failed");
+        goto fail;
+    }
+
+    c->callback = (*env)->NewGlobalRef(env, thiz);
+    if (!c->callback) {
+        LOGE("nativeConnect: NewGlobalRef failed");
+        goto fail;
+    }
+
+    jclass cls = (*env)->GetObjectClass(env, thiz);
+    c->onConnected = (*env)->GetMethodID(env, cls, "onConnected", "()V");
+    c->onDisconnected = (*env)->GetMethodID(env, cls, "onDisconnected",
+                                            "(Ljava/lang/String;)V");
+    (*env)->DeleteLocalRef(env, cls);
+    if (!c->onConnected || !c->onDisconnected) {
+        LOGE("nativeConnect: GetMethodID failed");
+        goto fail;
+    }
+
+    c->window = ANativeWindow_fromSurface(env, surface);
+    if (!c->window) {
+        LOGE("nativeConnect: ANativeWindow_fromSurface failed");
+        goto fail;
+    }
+
+    rdpSettings* s = instance->context->settings;
+    {
+        const char* jh = (*env)->GetStringUTFChars(env, host, NULL);
+        const char* ju = (*env)->GetStringUTFChars(env, username, NULL);
+        const char* jp = (*env)->GetStringUTFChars(env, password, NULL);
+        freerdp_settings_set_string(s, FreeRDP_ServerHostname, jh);
+        freerdp_settings_set_string(s, FreeRDP_Username, ju);
+        freerdp_settings_set_string(s, FreeRDP_Password, jp);
+        freerdp_settings_set_uint32(s, FreeRDP_DesktopWidth, (UINT32)width);
+        freerdp_settings_set_uint32(s, FreeRDP_DesktopHeight, (UINT32)height);
+        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
+        freerdp_settings_set_bool(s, FreeRDP_SoftwareGdi, TRUE);
+        (*env)->ReleaseStringUTFChars(env, host, jh);
+        (*env)->ReleaseStringUTFChars(env, username, ju);
+        (*env)->ReleaseStringUTFChars(env, password, jp);
+    }
+
+    c->alive = 1;
+    c->running = 0;
+
+    pthread_mutex_lock(&g_session_lock);
+    g_session = c;
+    pthread_mutex_unlock(&g_session_lock);
+
+    pthread_t tid;
+    if (pthread_create(&tid, NULL, session_thread, c) != 0) {
+        LOGE("pthread_create failed");
+        freerdp_context_free(instance);
+        freerdp_free(instance);
+        c->alive = 0;
+        destroy_session(c, env);
+        return -2;
+    }
+    pthread_detach(tid);
+    return 0;
+
+fail:
+    freerdp_context_free(instance);
+    freerdp_free(instance);
+    destroy_session(c, env);
+    return -1;
+}
+
+JNIEXPORT void JNICALL
+Java_com_wingrdp_main_FreerdpSession_nativeDisconnect(JNIEnv* env, jclass clazz)
+{
+    pthread_mutex_lock(&g_session_lock);
+    WingContext* c = g_session;
+    pthread_mutex_unlock(&g_session_lock);
+    if (c)
+        c->running = 0;
+}
+
+JNIEXPORT void JNICALL
+Java_com_wingrdp_main_FreerdpSession_nativeKey(JNIEnv* env, jobject thiz, jint scancode,
+                                               jboolean down, jboolean ext)
+{
+    pthread_mutex_lock(&g_session_lock);
+    WingContext* c = g_session;
+    pthread_mutex_unlock(&g_session_lock);
+    if (!c || !c->running)
+        return;
+    InputMsg m;
+    m.type = MSG_KEY;
+    m.flags = (UINT8)((down ? 1 : 0) | (ext ? 2 : 0));
+    m.a = (UINT16)scancode;
+    m.b = 0;
+    queue_push(c, &m);
+}
+
+JNIEXPORT void JNICALL
+Java_com_wingrdp_main_FreerdpSession_nativeMouseMove(JNIEnv* env, jobject thiz, jint x, jint y)
+{
+    pthread_mutex_lock(&g_session_lock);
+    WingContext* c = g_session;
+    pthread_mutex_unlock(&g_session_lock);
+    if (!c || !c->running)
+        return;
+    InputMsg m;
+    m.type = MSG_MOVE;
+    m.flags = 0;
+    m.a = (UINT16)(x & 0xFFFF);
+    m.b = (UINT16)(y & 0xFFFF);
+    queue_push(c, &m);
+}
+
+JNIEXPORT void JNICALL
+Java_com_wingrdp_main_FreerdpSession_nativeWheel(JNIEnv* env, jobject thiz, jint dx, jint dy)
+{
+    pthread_mutex_lock(&g_session_lock);
+    WingContext* c = g_session;
+    pthread_mutex_unlock(&g_session_lock);
+    if (!c || !c->running)
+        return;
+    InputMsg m;
+    m.type = MSG_WHEEL;
+    m.flags = 0;
+    m.a = (UINT16)(dx & 0xFFFF);
+    m.b = (UINT16)(dy & 0xFFFF);
+    queue_push(c, &m);
+}
+
+JNIEXPORT void JNICALL
+Java_com_wingrdp_main_FreerdpSession_nativeButton(JNIEnv* env, jobject thiz, jint btn,
+                                                  jboolean down)
+{
+    pthread_mutex_lock(&g_session_lock);
+    WingContext* c = g_session;
+    pthread_mutex_unlock(&g_session_lock);
+    if (!c || !c->running)
+        return;
+    InputMsg m;
+    m.type = MSG_BTN;
+    m.flags = (UINT8)(down ? 1 : 0);
+    m.a = (UINT16)btn;
+    m.b = 0;
+    queue_push(c, &m);
+}

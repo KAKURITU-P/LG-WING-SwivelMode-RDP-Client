@@ -1,0 +1,3 @@
+C:/Users/kobai/.zcode/workspace/draft-2bdbbc7d-bfd5-4046-be5a-e5a4c0dc6e41/main-client/.cxx/Debug/c2p25495/armeabi-v7a/CMakeFiles/wingrdp.dir
+C:/Users/kobai/.zcode/workspace/draft-2bdbbc7d-bfd5-4046-be5a-e5a4c0dc6e41/main-client/.cxx/Debug/c2p25495/armeabi-v7a/CMakeFiles/edit_cache.dir
+C:/Users/kobai/.zcode/workspace/draft-2bdbbc7d-bfd5-4046-be5a-e5a4c0dc6e41/main-client/.cxx/Debug/c2p25495/armeabi-v7a/CMakeFiles/rebuild_cache.dir

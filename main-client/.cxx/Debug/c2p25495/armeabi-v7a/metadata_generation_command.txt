@@ -1,0 +1,19 @@
+                        -HC:\Users\kobai\.zcode\workspace\draft-2bdbbc7d-bfd5-4046-be5a-e5a4c0dc6e41\main-client\src\main\cpp
+-DCMAKE_SYSTEM_NAME=Android
+-DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+-DCMAKE_SYSTEM_VERSION=28
+-DANDROID_PLATFORM=android-28
+-DANDROID_ABI=armeabi-v7a
+-DCMAKE_ANDROID_ARCH_ABI=armeabi-v7a
+-DANDROID_NDK=H:\AIcoder\LGWingRDP\android-sdk\ndk\26.3.11579264
+-DCMAKE_ANDROID_NDK=H:\AIcoder\LGWingRDP\android-sdk\ndk\26.3.11579264
+-DCMAKE_TOOLCHAIN_FILE=H:\AIcoder\LGWingRDP\android-sdk\ndk\26.3.11579264\build\cmake\android.toolchain.cmake
+-DCMAKE_MAKE_PROGRAM=H:\AIcoder\LGWingRDP\android-sdk\cmake\3.22.1\bin\ninja.exe
+-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=C:\Users\kobai\.zcode\workspace\draft-2bdbbc7d-bfd5-4046-be5a-e5a4c0dc6e41\main-client\build\intermediates\cxx\Debug\c2p25495\obj\armeabi-v7a
+-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=C:\Users\kobai\.zcode\workspace\draft-2bdbbc7d-bfd5-4046-be5a-e5a4c0dc6e41\main-client\build\intermediates\cxx\Debug\c2p25495\obj\armeabi-v7a
+-DCMAKE_BUILD_TYPE=Debug
+-BC:\Users\kobai\.zcode\workspace\draft-2bdbbc7d-bfd5-4046-be5a-e5a4c0dc6e41\main-client\.cxx\Debug\c2p25495\armeabi-v7a
+-GNinja
+-DFREERDP_INSTALL_ROOT=H:/AIcoder/LGWingRDP/freerdp-build-arm64/install
+                        Build command args: []
+                        Version: 2

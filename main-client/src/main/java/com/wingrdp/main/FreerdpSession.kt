@@ -1,0 +1,98 @@
+package com.wingrdp.main
+
+import android.util.Log
+import android.view.Surface
+
+/**
+ * FreeRDP セッションの JNI ラッパー。
+ *
+ * connect() はワーカースレッドから呼ぶこと（nativeConnect はスレッドを立てて
+ * 即座に返る）。接続状態の変化は Listener に通知される。
+ * 入力系メソッドは native 側のキューに積むだけで返る。
+ */
+class FreerdpSession(
+    val host: String,
+    val username: String,
+    val password: String,
+    val width: Int,
+    val height: Int,
+    val surface: Surface,
+    val dataDir: String,
+) {
+    interface Listener {
+        fun onConnected()
+        fun onDisconnected(reason: String)
+    }
+
+    var listener: Listener? = null
+
+    @Volatile
+    var isConnected = false
+        private set
+
+    fun connect() {
+        val rc = nativeConnect(surface, host, username, password, width, height, dataDir)
+        if (rc != 0) {
+            Log.e("WingRDP", "nativeConnect failed rc=$rc")
+            onDisconnected("connect failed (rc=$rc)")
+        }
+    }
+
+    fun disconnect() {
+        nativeDisconnect()
+    }
+
+    /** 修飾キーは接続管理側で scancode down/up を送るため、native には素の scancode のみ渡す */
+    fun sendKey(scancode: Int, down: Boolean, ext: Boolean) {
+        nativeKey(scancode, down, ext)
+    }
+
+    fun sendMouseMove(x: Int, y: Int) = nativeMouseMove(x, y)
+
+    fun sendWheel(dx: Int, dy: Int) = nativeWheel(dx, dy)
+
+    /** btn: 1 = 左, 2 = 右 */
+    fun sendButton(btn: Int, down: Boolean) = nativeButton(btn, down)
+
+    // ---- native からスレッド安全に呼ばれるコールバック ----
+
+    fun onConnected() {
+        isConnected = true
+        Log.i("WingRDP", "RDP 接続確立")
+        listener?.onConnected()
+    }
+
+    fun onDisconnected(reason: String) {
+        isConnected = false
+        Log.i("WingRDP", "RDP 切断: $reason")
+        listener?.onDisconnected(reason)
+    }
+
+    // ---- native ----
+
+    private external fun nativeConnect(
+        surface: Surface,
+        host: String,
+        username: String,
+        password: String,
+        width: Int,
+        height: Int,
+        dataDir: String,
+    ): Int
+
+    private external fun nativeDisconnect()
+
+    private external fun nativeKey(scancode: Int, down: Boolean, ext: Boolean)
+
+    private external fun nativeMouseMove(x: Int, y: Int)
+
+    private external fun nativeWheel(dx: Int, dy: Int)
+
+    private external fun nativeButton(btn: Int, down: Boolean)
+
+    companion object {
+        init {
+            System.loadLibrary("wingrdp")
+        }
+    }
+}

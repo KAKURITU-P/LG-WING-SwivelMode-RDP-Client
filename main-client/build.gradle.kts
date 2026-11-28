@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.wingrdp.main"
     compileSdk = 34
+    ndkVersion = "26.3.11579264"
 
     defaultConfig {
         applicationId = "com.wingrdp.main"
@@ -21,6 +22,26 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    defaultConfig {
+        ndk {
+            abiFilters += "arm64-v8a"  // LG Wing は arm64 のみ
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DFREERDP_INSTALL_ROOT=H:/AIcoder/LGWingRDP/freerdp-build-arm64/install"
+                )
+            }
+        }
     }
 }
 

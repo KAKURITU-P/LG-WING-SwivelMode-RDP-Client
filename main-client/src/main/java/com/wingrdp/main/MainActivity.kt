@@ -5,7 +5,14 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.format.DateFormat
-import android.view.Gravity
+import android.util.Log
+import android.view.Display
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -13,11 +20,31 @@ import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 import java.util.Date
 
-class MainActivity : AppCompatActivity(), InputServer.Listener {
+class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.Listener {
 
     private lateinit var statusView: TextView
     private lateinit var logView: TextView
+    private lateinit var formPanel: LinearLayout
+    private lateinit var hostInput: EditText
+    private lateinit var userInput: EditText
+    private lateinit var passInput: EditText
+    private lateinit var surfaceView: SurfaceView
+
     private lateinit var server: InputServer
+    private var session: FreerdpSession? = null
+
+    // リモートデスクトップの解像度（Phase 2 は固定。Phase 4 でプロファイル化）
+    private val remoteW = 1920
+    private val remoteH = 1080
+
+    // パッドの相対移動をリモートカーソル位置に変換する
+    private var cursorX = remoteW / 2
+    private var cursorY = remoteH / 2
+
+    /** 前回のキー down で押した修飾キーのスキャンコード（up 時に解放する） */
+    private var activeMods: List<Int> = emptyList()
+
+    private var pendingConnect: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,9 +52,32 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
 
         server = InputServer(listener = this)
         server.start()
+
+        // デバッグ用: files/conn.json があれば自動接続（adb push + run-as で配置する）
+        tryDebugAutoConnect()
+    }
+
+    private fun tryDebugAutoConnect() {
+        try {
+            val f = java.io.File(filesDir, "conn.json")
+            if (!f.exists()) return
+            val o = JSONObject(f.readText())
+            val host = o.optString("host")
+            val user = o.optString("user")
+            val pass = o.optString("password")
+            if (host.isEmpty() || user.isEmpty()) return
+            appendLog("conn.json を読み込み自動接続します")
+            hostInput.setText(host)
+            userInput.setText(user)
+            passInput.setText(pass)
+            beginConnect(host, user, pass)
+        } catch (e: Exception) {
+            Log.e("WingRDP", "auto connect: ${e.message}")
+        }
     }
 
     override fun onDestroy() {
+        session?.disconnect()
         server.stop()
         super.onDestroy()
     }
@@ -39,7 +89,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
         }
 
         val title = TextView(this).apply {
-            text = "WingRDP — 入力サーバー"
+            text = "WingRDP"
             textSize = 20f
             setTextColor(Color.WHITE)
             setPadding(48, 40, 48, 16)
@@ -47,34 +97,195 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
 
         statusView = TextView(this).apply {
             text = "起動中…"
-            textSize = 15f
+            textSize = 14f
             setTextColor(Color.parseColor("#7FE3A0"))
-            setPadding(48, 0, 48, 24)
+            setPadding(48, 0, 48, 16)
         }
 
-        val padButton = android.widget.Button(this).apply {
-            text = "WingPad をサブ画面に起動"
+        // ---- 接続フォーム ----
+        fun editText(hint: String, isPassword: Boolean = false) = EditText(this).apply {
+            setHint(hint)
+            textSize = 14f
+            setSingleLine(true)
+            if (isPassword) {
+                transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
+            }
+        }
+
+        hostInput = editText("ホスト (例: 192.168.10.20)")
+        userInput = editText("ユーザー名")
+        passInput = editText("パスワード", isPassword = true)
+
+        val connectButton = Button(this).apply {
+            text = "接続"
             textSize = 15f
+            setOnClickListener {
+                val h = hostInput.text.toString().trim()
+                val u = userInput.text.toString().trim()
+                val p = passInput.text.toString()
+                if (h.isEmpty() || u.isEmpty()) {
+                    appendLog("ホストとユーザー名を入力してください")
+                    return@setOnClickListener
+                }
+                beginConnect(h, u, p)
+            }
+        }
+
+        val padButton = Button(this).apply {
+            text = "WingPad をサブ画面に起動"
+            textSize = 14f
             setOnClickListener { launchPadOnSecondary() }
         }
 
+        formPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 8, 32, 8)
+            addView(hostInput)
+            addView(userInput)
+            addView(passInput)
+            addView(connectButton)
+            addView(padButton)
+        }
+
+        // ---- RDP 表示領域 ----
+        surfaceView = SurfaceView(this).apply {
+            visibility = View.GONE
+            holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) {
+                    pendingConnect?.invoke()
+                    pendingConnect = null
+                }
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+                override fun surfaceDestroyed(holder: SurfaceHolder) {}
+            })
+            // 上画面のタッチ → リモートマウス（絶対座標変換）
+            setOnTouchListener { v, e ->
+                handleSurfaceTouch(v, e)
+            }
+        }
+
         logView = TextView(this).apply {
-            textSize = 13f
+            textSize = 12f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.parseColor("#C9D4DC"))
-            setPadding(48, 24, 48, 48)
+            setPadding(48, 16, 48, 48)
             movementMethod = android.text.method.ScrollingMovementMethod()
         }
 
-        val scroll = ScrollView(this).apply { addView(logView) }
+        val logScroll = ScrollView(this).apply { addView(logView) }
 
         root.addView(title)
         root.addView(statusView)
-        root.addView(padButton)
-        root.addView(scroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT, 1f
+        root.addView(formPanel)
+        root.addView(surfaceView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(logScroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.35f
         ))
         setContentView(root)
+    }
+
+    private fun beginConnect(host: String, user: String, pass: String) {
+        appendLog("RDP 接続開始: $host ($remoteW x $remoteH)")
+        surfaceView.visibility = View.VISIBLE
+        formPanel.visibility = View.GONE
+        surfaceView.holder.setFixedSize(remoteW, remoteH)
+        if (surfaceView.holder.surface?.isValid == true) {
+            startSession(host, user, pass)
+        } else {
+            pendingConnect = { startSession(host, user, pass) }
+        }
+    }
+
+    private fun startSession(host: String, user: String, pass: String) {
+        // FreeRDP の settings_new は HOME 等の環境変数を要求するため
+        // アプリの filesDir を渡して native 側で setenv する
+        val s = FreerdpSession(host, user, pass, remoteW, remoteH,
+            surfaceView.holder.surface, filesDir.absolutePath)
+        s.listener = this
+        session = s
+        Thread { s.connect() }.start()
+    }
+
+    /** 上画面タッチをリモート画面のマウスイベントに変換 */
+    private fun handleSurfaceTouch(v: View, e: MotionEvent): Boolean {
+        val s = session ?: return false
+        if (!s.isConnected) return false
+        if (v.width == 0 || v.height == 0) return false
+        val x = (e.x / v.width * remoteW).toInt().coerceIn(0, remoteW - 1)
+        val y = (e.y / v.height * remoteH).toInt().coerceIn(0, remoteH - 1)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                s.sendMouseMove(x, y)
+                s.sendButton(1, true)
+            }
+            MotionEvent.ACTION_MOVE -> s.sendMouseMove(x, y)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                s.sendMouseMove(x, y)
+                s.sendButton(1, false)
+            }
+        }
+        return true
+    }
+
+    // ---- パッドイベントの転送 ----
+
+    private fun handleInputEvent(s: FreerdpSession, o: JSONObject) {
+        when (o.optString("t")) {
+            "key" -> applyKey(
+                s,
+                sc = o.optInt("sc"),
+                down = o.optBoolean("down"),
+                ext = o.optInt("e") == 1,
+                ctrl = o.optInt("c") == 1,
+                shift = o.optInt("s") == 1,
+                alt = o.optInt("a") == 1,
+                win = o.optInt("w") == 1,
+            )
+            "mouse" -> {
+                cursorX = (cursorX + o.optInt("dx") * SENSITIVITY).coerceIn(0, remoteW - 1)
+                cursorY = (cursorY + o.optInt("dy") * SENSITIVITY).coerceIn(0, remoteH - 1)
+                s.sendMouseMove(cursorX, cursorY)
+            }
+            "tap" -> {
+                val btn = if (o.optString("btn") == "right") 2 else 1
+                s.sendButton(btn, true)
+                s.sendButton(btn, false)
+            }
+            "btn" -> {
+                val btn = if (o.optString("btn") == "right") 2 else 1
+                s.sendButton(btn, o.optBoolean("down"))
+            }
+            "scroll" -> s.sendWheel(o.optInt("dx"), o.optInt("dy"))
+        }
+    }
+
+    /**
+     * 修飾キーは物理キーの down/up として注入する:
+     * [Ctrl down] [Shift down] [K down] [K up] [Shift up] [Ctrl up]
+     */
+    private fun applyKey(
+        s: FreerdpSession, sc: Int, down: Boolean, ext: Boolean,
+        ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean,
+    ) {
+        val mods = buildList {
+            if (ctrl) add(0x1D)
+            if (shift) add(0x2A)
+            if (alt) add(0x38)
+            if (win) add(0x5B)
+        }
+        if (down) {
+            mods.filterNot { it in activeMods }.forEach { s.sendKey(it, true, it == 0x5B) }
+            activeMods = mods
+            s.sendKey(sc, true, ext)
+        } else {
+            s.sendKey(sc, false, ext)
+            if (activeMods.isNotEmpty()) {
+                activeMods.forEach { s.sendKey(it, false, it == 0x5B) }
+                activeMods = emptyList()
+            }
+        }
     }
 
     /**
@@ -83,13 +294,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
      */
     private fun launchPadOnSecondary() {
         val dm = getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager
-        val secondary = dm.displays.firstOrNull { it.displayId != android.view.Display.DEFAULT_DISPLAY }
+        val secondary = dm.displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
             ?: run {
                 appendLog("セカンド画面が見つかりません（回転モードを確認）")
                 return
             }
-        val intent = Intent(android.content.Intent.ACTION_MAIN).apply {
-            addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
             // NEW_TASK 必須: 付けないと WingRDP のタスクに積まれ、
             // タスクごとセカンド画面へ移動してメイン画面の WingRDP が消える
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -104,13 +315,26 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
     private fun appendLog(line: String) {
         val time = DateFormat.getTimeFormat(this).format(Date())
         logView.append("[$time] $line\n")
-        android.util.Log.d(TAG, line)
+        Log.d("WingRDP", line)
+    }
+
+    // ---- FreerdpSession.Listener ----
+
+    override fun onConnected() = runOnUiThread {
+        appendLog("RDP 接続確立 — パッドで操作できます")
+    }
+
+    override fun onDisconnected(reason: String) = runOnUiThread {
+        appendLog("RDP 切断: $reason")
+        surfaceView.visibility = View.GONE
+        formPanel.visibility = View.VISIBLE
+        session = null
     }
 
     // ---- InputServer.Listener ----
 
     override fun onListening() = runOnUiThread {
-        statusView.text = "TCP 127.0.0.1:${InputServer.PORT} で待機中 — WingPad を起動してください"
+        statusView.text = "TCP 127.0.0.1:${InputServer.PORT} で待機中"
     }
 
     override fun onClientConnected() = runOnUiThread {
@@ -121,17 +345,22 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
         appendLog("○ WingPad 切断")
     }
 
-    override fun onEvent(json: String) = runOnUiThread {
-        appendLog(formatEvent(json))
+    override fun onEvent(json: String) {
+        val s = session
+        if (s != null && s.isConnected) {
+            try {
+                handleInputEvent(s, JSONObject(json))
+            } catch (e: Exception) {
+                Log.e("WingRDP", "event parse: ${e.message}")
+            }
+        } else {
+            runOnUiThread { appendLog(formatEvent(json)) }
+        }
     }
 
     override fun onError(message: String) = runOnUiThread {
         statusView.text = "サーバーエラー: $message"
         statusView.setTextColor(Color.parseColor("#E37F7F"))
-    }
-
-    companion object {
-        private const val TAG = "WingRDP"
     }
 
     private fun formatEvent(json: String): String {
@@ -158,5 +387,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
         } catch (_: Exception) {
             json
         }
+    }
+
+    companion object {
+        /** パッドの相対移動 → リモートカーソルの係数（実機で調整） */
+        private const val SENSITIVITY = 2
+        private const val TAG = "WingRDP"
     }
 }
