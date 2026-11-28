@@ -30,6 +30,9 @@ object EventJson {
     fun tapMod(sc: Int, ext: Boolean): String =
         """{"t":"tapmod","sc":$sc,"e":${if (ext) 1 else 0}}"""
 
+    /** セッション切断要求 */
+    fun disconnect(): String = """{"t":"disconnect"}"""
+
     fun scroll(dx: Int, dy: Int): String =
         """{"t":"scroll","dx":$dx,"dy":$dy}"""
 }

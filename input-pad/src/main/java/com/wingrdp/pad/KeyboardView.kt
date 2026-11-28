@@ -60,6 +60,11 @@ class KeyboardView @JvmOverloads constructor(
         typeface = Typeface.DEFAULT
     }
     private val rect = RectF()
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#5E6B78")
+        textSize = LABEL_HINT_SIZE
+        textAlign = Paint.Align.CENTER
+    }
 
     private val rows get() = KeyLayout.rows(fnMode)
 
@@ -92,6 +97,18 @@ class KeyboardView @JvmOverloads constructor(
 
                 val cx = x + kw / 2
                 val cy = top + rowH / 2 - (labelPaint.descent() + labelPaint.ascent()) / 2
+                // 通常レイヤー時: 同位置の Fn キーを薄く上段表示（Fn の場所ガイド）
+                if (!fnMode) {
+                    val fnDefs = KeyLayout.rows(true)[r].getOrNull(c)
+                    if (fnDefs != null && fnDefs.scancode >= 0 && fnDefs.label != key.label) {
+                        hintPaint.textSize = LABEL_HINT_SIZE
+                        val ht = hintPaint.measureText(fnDefs.label)
+                        val hmaxW = kw - 10f
+                        if (hmaxW > 0 && ht > hmaxW)
+                            hintPaint.textSize = LABEL_HINT_SIZE * hmaxW / ht
+                        canvas.drawText(fnDefs.label, cx, top + rowH * 0.24f, hintPaint)
+                    }
+                }
                 // ラベルがキー幅を超える場合は縮小（文字かぶり防止）
                 labelPaint.textSize = LABEL_BASE_SIZE
                 val tw = labelPaint.measureText(key.label)
@@ -232,5 +249,6 @@ class KeyboardView @JvmOverloads constructor(
         private const val REPEAT_DELAY = 400L
         private const val REPEAT_INTERVAL = 50L
         private const val LABEL_BASE_SIZE = 32f
+        private const val LABEL_HINT_SIZE = 14f
     }
 }

@@ -35,7 +35,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var profileNameInput: EditText
     private lateinit var surfaceView: SurfaceView
     private lateinit var cursorOverlay: CursorOverlayView
-    private lateinit var disconnectButton: Button
     private lateinit var rdpFrame: android.widget.FrameLayout
 
     private var profiles: MutableList<ProfileStore.Profile> = mutableListOf()
@@ -250,12 +249,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
         // RDP 画面 + カーソルオーバーレイ（SurfaceView と重ねる）
         cursorOverlay = CursorOverlayView(this)
-        disconnectButton = Button(this).apply {
-            text = "切断"
-            textSize = 12f
-            visibility = View.GONE
-            setOnClickListener { session?.disconnect() }
-        }
         val frame = android.widget.FrameLayout(this).apply {
             visibility = View.GONE
             addView(surfaceView, android.widget.FrameLayout.LayoutParams(
@@ -266,11 +259,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             ))
-            addView(disconnectButton, android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.TOP or android.view.Gravity.END
-            ).apply { setMargins(16, 16, 16, 16) })
         }
         rdpFrame = frame
 
@@ -354,7 +342,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         logScroll.visibility = View.GONE
         rdpFrame.visibility = View.VISIBLE
         surfaceView.visibility = View.VISIBLE
-        disconnectButton.visibility = View.VISIBLE
 
         surfaceView.post {
             val w = surfaceView.width
@@ -442,6 +429,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 s.sendKey(sc, true, ext)
                 s.sendKey(sc, false, ext)
             }
+            "disconnect" -> {
+                // パッド側からの切断要求
+                appendLog("パッドから切断要求を受信")
+                runOnUiThread { session?.disconnect() }
+            }
             "scroll" -> s.sendWheel(o.optInt("dx"), o.optInt("dy"))
         }
     }
@@ -512,7 +504,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     override fun onDisconnected(reason: String) = runOnUiThread {
         appendLog("RDP 切断: $reason")
         surfaceView.visibility = View.GONE
-        disconnectButton.visibility = View.GONE
         rdpFrame.visibility = View.GONE
         titleView.visibility = View.VISIBLE
         statusView.visibility = View.VISIBLE

@@ -108,8 +108,7 @@ object KeyLayout {
 
     val fnRowA = listOf(
         KeyDef("Ctrl", 0x1D, 1.8f, isModifier = true),
-        KeyDef("App", 0x5D), KeyDef("Print", 0x37), KeyDef("Pause", 0x46),
-        KeyDef("NumLk", 0x45), KeyDef("ScrLk", 0x46),
+        KeyDef("App", 0x5D), KeyDef("NumLk", 0x45), KeyDef("Print", 0x37),
         KeyDef("A", 0x1E), KeyDef("S", 0x1F), KeyDef("D", 0x20),
         KeyDef("F", 0x21), KeyDef("G", 0x22),
         KeyDef(";", 0x27), KeyDef(":", 0x28),

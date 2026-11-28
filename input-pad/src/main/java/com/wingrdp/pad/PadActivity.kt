@@ -78,10 +78,31 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             setPadding(16, 8, 16, 8)
         }
 
+        val disconnectButton = android.widget.Button(this).apply {
+            text = "切断"
+            textSize = 11f
+            setOnClickListener {
+                client.send(EventJson.disconnect())
+                statusView.text = "[$displayIdLabel] 切断要求を送信しました"
+            }
+        }
+
+        val statusRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(statusView, LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            ))
+            addView(disconnectButton, LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(8, 4, 12, 4) })
+        }
+
         val keyboard = KeyboardView(this).apply { listener = this@PadActivity }
         val touchpad = TouchPadView(this).apply { listener = this@PadActivity }
 
-        root.addView(statusView)
+        root.addView(statusRow)
         // 下画面 1080x1240: キーボード 6 割 / パッド 4 割
         root.addView(keyboard, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.5f
