@@ -65,73 +65,79 @@ object KeyLayout {
         KeyDef("Ent", 0x1C, 1.8f),
     )
 
-    /** 4行目: 下段（無変換/変換は削除） */
+    /** 4行目: 下段（両端 Shift、Chrome RDP 風） */
     val rowZ = listOf(
         KeyDef("Shift", 0x2A, 2.0f, isModifier = true),
         KeyDef("Z", 0x2C), KeyDef("X", 0x2D), KeyDef("C", 0x2E),
         KeyDef("V", 0x2F), KeyDef("B", 0x30), KeyDef("N", 0x31),
         KeyDef("M", 0x32),
         KeyDef(",", 0x33), KeyDef(".", 0x34), KeyDef("/", 0x35),
+        KeyDef("Shift", 0x2A, 2.0f, isModifier = true),
     )
 
     /**
-     * 5行目（最下段）: Ctrl/Win/Alt 修飾＋小さめ Space＋矢印。
-     * Fn（レイヤー切替）は status 行の切断ボタン横に移設。
+     * 5行目（最下段）: 修飾キー＋Space のみ（Chrome RDP 風）。
+     * 矢印は Fn レイヤー行 3、Fn（レイヤー切替）は status 行に移設済み。
      */
     val rowBottom = listOf(
         KeyDef("Win", 0x5B, 1.2f, isModifier = true),
         KeyDef("Ctrl", 0x1D, 1.2f, isModifier = true),
         KeyDef("Alt", 0x38, 1.2f, isModifier = true),
-        KeyDef("Space", 0x39, 3.0f),
-        KeyDef("←", 0x4B), KeyDef("↑", 0x48), KeyDef("↓", 0x50), KeyDef("→", 0x4D),
+        KeyDef("Space", 0x39, 3.5f),
     )
 
-    // ---- Fn レイヤー ----
+    // ---- Fn レイヤー（Chrome RDP 風: 左 F 群／中テンキー／右編集キー）----
+    // 行ごとのキー数は通常レイヤーと同じ（副ラベルガイドの位置対応用）
 
+    /** 行 1（15 キー）: Esc + F1〜F12 + Ins + BS */
     val fnRowNumber = listOf(
-        KeyDef("Esc", 0x01, 1.5f),
+        KeyDef("Esc", 0x01, 1.2f),
         KeyDef("F1", 0x3B), KeyDef("F2", 0x3C), KeyDef("F3", 0x3D),
         KeyDef("F4", 0x3E), KeyDef("F5", 0x3F), KeyDef("F6", 0x40),
         KeyDef("F7", 0x41), KeyDef("F8", 0x42), KeyDef("F9", 0x43),
-        KeyDef("F10", 0x44),
-        KeyDef("Ins", 0x52), KeyDef("Home", 0x47), KeyDef("PgUp", 0x49),
-        KeyDef("Del", 0x53, 1.5f),
+        KeyDef("F10", 0x44), KeyDef("F11", 0x57), KeyDef("F12", 0x58),
+        KeyDef("Ins", 0x52),
+        KeyDef("BS", 0x0E, 1.5f),
     )
 
+    /** 行 2（14 キー）: Tab + 編集キー群 + テンキー上段 */
     val fnRowQ = listOf(
-        KeyDef("F11", 0x57, 1.5f), KeyDef("F12", 0x58),
-        KeyDef("`", 0x29), KeyDef("~", 0x0C), KeyDef("_", 0x0D),
-        KeyDef("+", 0x0A), KeyDef("{", 0x1B), KeyDef("}", 0x2B),
-        KeyDef("|", 0x7D), KeyDef(":", 0x28), KeyDef("\"", 0x28),
-        KeyDef("End", 0x4F), KeyDef("PgDn", 0x51),
+        KeyDef("Tab", 0x0F, 1.5f),
+        KeyDef("Home", 0x47), KeyDef("End", 0x4F), KeyDef("PgUp", 0x49), KeyDef("PgDn", 0x51),
+        KeyDef("Del", 0x53),
+        KeyDef("/", 0x35), KeyDef("*", 0x37), KeyDef("-", 0x0C),
+        KeyDef("7", 0x08), KeyDef("8", 0x09), KeyDef("9", 0x0A),
+        KeyDef("+", 0x0A),
         KeyDef("Ent", 0x1C, 1.5f),
     )
 
+    /** 行 3（13 キー）: CAPS + 矢印群 + テンキー中段 + 記号 */
     val fnRowA = listOf(
-        KeyDef("Ctrl", 0x1D, 1.8f, isModifier = true),
-        KeyDef("←", 0x4B), KeyDef("↓", 0x50), KeyDef("↑", 0x48), KeyDef("→", 0x4D),
-        KeyDef("Home", 0x47), KeyDef("End", 0x4F), KeyDef("PgUp", 0x49), KeyDef("PgDn", 0x51),
-        KeyDef("Esc", 0x01), KeyDef("Del", 0x53),
+        KeyDef("CAPS", 0x3A, 1.5f),
+        KeyDef("←", 0x4B), KeyDef("↑", 0x48), KeyDef("↓", 0x50), KeyDef("→", 0x4D),
+        KeyDef("4", 0x05), KeyDef("5", 0x06), KeyDef("6", 0x07),
+        KeyDef("0", 0x0B), KeyDef(".", 0x34),
         KeyDef(";", 0x27), KeyDef(":", 0x28),
+        KeyDef("Esc", 0x01, 1.5f),
     )
 
+    /** 行 4（12 キー）: 通常と同じ（両端 Shift） */
     val fnRowZ = listOf(
         KeyDef("Shift", 0x2A, 2.0f, isModifier = true),
         KeyDef("Z", 0x2C), KeyDef("X", 0x2D), KeyDef("C", 0x2E),
         KeyDef("V", 0x2F), KeyDef("B", 0x30), KeyDef("N", 0x31),
         KeyDef("M", 0x32),
         KeyDef(",", 0x33), KeyDef(".", 0x34), KeyDef("/", 0x35),
-        KeyDef("無変", 0x84), KeyDef("変換", 0x85),
+        KeyDef("Shift", 0x2A, 2.0f, isModifier = true),
     )
 
+    /** 行 5（4 キー）: 通常と同じ */
     val fnRowBottom = listOf(
         KeyDef("Win", 0x5B, 1.2f, isModifier = true),
         KeyDef("Ctrl", 0x1D, 1.2f, isModifier = true),
         KeyDef("Alt", 0x38, 1.2f, isModifier = true),
-        KeyDef("Space", 0x39, 3.0f),
-        KeyDef("←", 0x4B), KeyDef("↑", 0x48), KeyDef("↓", 0x50), KeyDef("→", 0x4D),
+        KeyDef("Space", 0x39, 3.5f),
     )
-
     fun rows(fnMode: Boolean): List<List<KeyDef>> = if (fnMode) {
         listOf(fnRowNumber, fnRowQ, fnRowA, fnRowZ, fnRowBottom)
     } else {
