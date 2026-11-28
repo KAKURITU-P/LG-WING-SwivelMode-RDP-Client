@@ -116,15 +116,17 @@ class KeyboardView @JvmOverloads constructor(
                         val hmaxW = kw - 12f
                         if (hmaxW > 0 && ht > hmaxW)
                             hintPaint.textSize = LABEL_HINT_SIZE * hmaxW / ht
-                        canvas.drawText(fnDefs.label, x + 8f, top + rowH * 0.34f, hintPaint)
+                        canvas.drawText(fnDefs.label, x + 8f, top + rowH * 0.3f, hintPaint)
                     }
                 }
-                // ラベルがキー幅を超える場合は縮小（文字かぶり防止）
+                // ラベルがキー幅を超える場合のみ縮小（下限あり、サイズの統一感を保つ）
                 labelPaint.textSize = LABEL_BASE_SIZE
                 val tw = labelPaint.measureText(key.label)
                 val maxW = kw - 10f
-                if (maxW > 0 && tw > maxW)
-                    labelPaint.textSize = LABEL_BASE_SIZE * maxW / tw
+                if (maxW > 0 && tw > maxW) {
+                    val shrunk = LABEL_BASE_SIZE * maxW / tw
+                    labelPaint.textSize = if (shrunk < LABEL_MIN_SIZE) LABEL_MIN_SIZE else shrunk
+                }
                 canvas.drawText(key.label, cx, cy, labelPaint)
                 x += kw
             }
@@ -259,7 +261,8 @@ class KeyboardView @JvmOverloads constructor(
     companion object {
         private const val REPEAT_DELAY = 400L
         private const val REPEAT_INTERVAL = 50L
-        private const val LABEL_BASE_SIZE = 32f
-        private const val LABEL_HINT_SIZE = 14f
+        private const val LABEL_BASE_SIZE = 26f
+        private const val LABEL_MIN_SIZE = 20f
+        private const val LABEL_HINT_SIZE = 12f
     }
 }

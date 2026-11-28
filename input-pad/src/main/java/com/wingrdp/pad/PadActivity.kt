@@ -95,7 +95,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
                 keyboard.toggleFnMode()
                 v.setBackgroundColor(
                     if (keyboard.isFnMode()) Color.parseColor("#B48EAD")
-                    else Color.parseColor("#FFFFFF")
+                    else Color.parseColor("#2E3440")
                 )
             }
         }

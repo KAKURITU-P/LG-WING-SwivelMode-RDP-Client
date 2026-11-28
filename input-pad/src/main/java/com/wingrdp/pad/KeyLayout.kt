@@ -45,25 +45,24 @@ object KeyLayout {
         KeyDef("BS", 0x0E, 1.5f),
     )
 
-    /** 2行目: QWERTY 上段 */
+    /** 2行目: QWERTY 上段（末尾は ]、Enter は 3 行目右端） */
     val rowQ = listOf(
         KeyDef("Tab", 0x0F, 1.5f),
         KeyDef("Q", 0x10), KeyDef("W", 0x11), KeyDef("E", 0x12),
         KeyDef("R", 0x13), KeyDef("T", 0x14), KeyDef("Y", 0x15),
         KeyDef("U", 0x16), KeyDef("I", 0x17), KeyDef("O", 0x18),
         KeyDef("P", 0x19),
-        KeyDef("@", 0x1A), KeyDef("[", 0x1B),
-        KeyDef("Ent", 0x1C, 1.5f),
+        KeyDef("@", 0x1A), KeyDef("[", 0x1B), KeyDef("]", 0x2B),
     )
 
-    /** 3行目: ホームポジション */
+    /** 3行目: ホームポジション（左端 CAPS、右端 Enter） */
     val rowA = listOf(
-        KeyDef("Ctrl", 0x1D, 1.8f, isModifier = true),
+        KeyDef("CAPS", 0x3A, 1.8f),
         KeyDef("A", 0x1E), KeyDef("S", 0x1F), KeyDef("D", 0x20),
         KeyDef("F", 0x21), KeyDef("G", 0x22), KeyDef("H", 0x23),
         KeyDef("J", 0x24), KeyDef("K", 0x25), KeyDef("L", 0x26),
         KeyDef(";", 0x27), KeyDef(":", 0x28),
-        KeyDef("]", 0x2B),
+        KeyDef("Ent", 0x1C, 1.8f),
     )
 
     /** 4行目: 下段（無変換/変換は削除） */
