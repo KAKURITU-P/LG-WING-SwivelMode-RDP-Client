@@ -30,8 +30,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var hostInput: EditText
     private lateinit var userInput: EditText
     private lateinit var passInput: EditText
+    private lateinit var profileSpinner: android.widget.Spinner
+    private lateinit var profileNameInput: EditText
     private lateinit var surfaceView: SurfaceView
     private lateinit var cursorOverlay: CursorOverlayView
+
+    private var profiles: MutableList<ProfileStore.Profile> = mutableListOf()
 
     private lateinit var server: InputServer
     private var session: FreerdpSession? = null
@@ -55,6 +59,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
         server = InputServer(listener = this)
         server.start()
+        loadProfiles()
 
         // 起動時: files/conn.json があればフォームに自動入力（接続は手動）
         tryLoadConnectionConfig()
@@ -124,6 +129,43 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         userInput = editText("ユーザー名")
         passInput = editText("パスワード", isPassword = true)
 
+        profileNameInput = editText("プロファイル名（空ならホスト名）")
+
+        profileSpinner = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_item,
+                mutableListOf<String>()
+            ).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: android.widget.AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long,
+                ) {
+                    if (position in profiles.indices)
+                        applyProfile(profiles[position])
+                }
+
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            }
+        }
+
+        val saveProfileButton = Button(this).apply {
+            text = "接続先を保存"
+            textSize = 14f
+            setOnClickListener { saveProfile() }
+        }
+
+        val deleteProfileButton = Button(this).apply {
+            text = "選択中を削除"
+            textSize = 14f
+            setOnClickListener { deleteProfile() }
+        }
+
         val connectButton = Button(this).apply {
             text = "接続"
             textSize = 15f
@@ -148,10 +190,14 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         formPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 8, 32, 8)
+            addView(profileSpinner)
+            addView(profileNameInput)
             addView(hostInput)
             addView(userInput)
             addView(passInput)
             addView(connectButton)
+            addView(saveProfileButton)
+            addView(deleteProfileButton)
             addView(padButton)
         }
 
@@ -206,6 +252,64 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.35f
         ))
         setContentView(root)
+    }
+
+    // ---- 接続先プロファイル ----
+
+    private fun loadProfiles() {
+        profiles = ProfileStore.load(this)
+        refreshSpinner()
+    }
+
+    private fun refreshSpinner() {
+        val names = profiles.map { it.name }
+        val adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_item, names
+        ).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        profileSpinner.adapter = adapter
+    }
+
+    private fun applyProfile(p: ProfileStore.Profile) {
+        hostInput.setText(p.host)
+        userInput.setText(p.user)
+        passInput.setText(p.password)
+        profileNameInput.setText(p.name)
+    }
+
+    private fun saveProfile() {
+        val host = hostInput.text.toString().trim()
+        val user = userInput.text.toString().trim()
+        val pass = passInput.text.toString()
+        if (host.isEmpty() || user.isEmpty()) {
+            appendLog("ホストとユーザー名を入力してください")
+            return
+        }
+        val name = profileNameInput.text.toString().trim().ifEmpty { host }
+        val p = ProfileStore.Profile(name, host, user, pass)
+        val idx = profiles.indexOfFirst { it.name == name }
+        if (idx >= 0)
+            profiles[idx] = p
+        else
+            profiles.add(p)
+        ProfileStore.save(this, profiles)
+        refreshSpinner()
+        val pos = profiles.indexOfFirst { it.name == name }
+        if (pos >= 0)
+            profileSpinner.setSelection(pos)
+        appendLog("接続先 '$name' を保存しました")
+    }
+
+    private fun deleteProfile() {
+        val pos = profileSpinner.selectedItemPosition
+        if (pos !in profiles.indices)
+            return
+        val name = profiles[pos].name
+        profiles.removeAt(pos)
+        ProfileStore.save(this, profiles)
+        refreshSpinner()
+        appendLog("接続先 '$name' を削除しました")
     }
 
     private fun beginConnect(host: String, user: String, pass: String) {
