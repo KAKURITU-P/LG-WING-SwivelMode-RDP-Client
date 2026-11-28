@@ -35,4 +35,15 @@
     <string name="display_count">検出されたディスプレイ: %1$d</string>
     <string name="display_info_line">  Display %1$d: %2$d × %3$d %4$s</string>
     <string name="display_missing">セカンド画面が見つかりません。回転モードの状態を確認してください。</string>
+    <string name="check_updates">更新を確認</string>
+    <string name="checking_updates">確認中…</string>
+    <string name="update_available_title">アップデートがあります</string>
+    <string name="update_available_message">バージョン %1$s が公開されています。GitHubのリリースページを開きますか？</string>
+    <string name="open_release">リリースを開く</string>
+    <string name="not_now">後で</string>
+    <string name="up_to_date_title">最新版です</string>
+    <string name="up_to_date_message">最新バージョン（%1$s）を使用しています。</string>
+    <string name="update_error_title">更新を確認できません</string>
+    <string name="update_error_message">インターネット接続を確認して、後でもう一度お試しください。</string>
+    <string name="ok">OK</string>
 </resources>

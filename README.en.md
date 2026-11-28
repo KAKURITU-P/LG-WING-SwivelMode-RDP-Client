@@ -1,51 +1,66 @@
-# LG-WING-SwivelMode-RDP-Client
+# WingRDP
 
-An RDP client designed for the LG Wing in swivel mode. WingRDP shows the Windows session on the main display and turns the secondary display into a keyboard and touchpad.
+An RDP client for the LG Wing in swivel mode. It shows your Windows PC on the main display and a keyboard and touchpad on the secondary display.
 
-Latest release: [v1.0.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.0)
+Latest release: [v1.0.1](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.1)
 
-The app follows the device language: Japanese devices show Japanese; all other languages fall back to English.
+The app follows the device language. Japanese devices show Japanese; other languages fall back to English.
 
-## Apps
+## Install
 
-| Module | Purpose |
-| --- | --- |
-| `main-client/` | WingRDP Display: FreeRDP client, encrypted connection presets, and local input server at `127.0.0.1:3390` |
-| `input-pad/` | WingRDP Input: keyboard and touchpad that sends input to the Display app over local TCP |
+1. Download **both the Display APK and the Input APK** from [GitHub Releases](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases).
+2. Install both APKs on your LG Wing. If Android asks, allow the app you used to open the APK to install apps.
+3. Open the phone into swivel mode.
 
-When an RDP session connects, the Input app launches on the secondary display. Use its Disconnect, Haptics, and Display Touch controls as needed.
+This app expects the LG Wing secondary display.
 
-## Requirements
+## Connect
 
-- LG Wing running Android 9 or later; swivel mode and the secondary display are required
-- JDK 17, Android SDK platform 34, Android NDK 26.3, CMake 3.22.1, and Ninja
-- FreeRDP 2.11.2 Android arm64 libraries; OpenSSL 1.1.1w is used for the FreeRDP build
+1. Open **WingRDP (Display)**.
+2. Select a saved connection from **Connection presets**, or enter the host name/IP address, username, and password.
+3. To save a connection, enter a preset name and tap **Save connection**. Credentials are stored in encrypted storage on the phone.
+4. Tap **Connect**. After the RDP session connects, **WingRDP (Input)** opens on the lower display.
 
-## Build
+Enable Remote Desktop on the Windows PC and make sure the phone can reach it over the same LAN or a VPN.
 
-Set `sdk.dir` in `local.properties`, then build both release APKs:
+## Controls
 
-```bash
-./gradlew -PFREERDP_INSTALL_ROOT=../freerdp-media-install assembleRelease
-```
+### Keyboard
 
-The Display APK uses FreeRDP's RDPGFX pipeline with Android MediaCodec for H.264 hardware decoding when the server negotiates and sends H.264. Remote audio uses FreeRDP rdpsnd with OpenSL ES.
+- The default layout is QWERTY. Ctrl, Alt, and Win are on the bottom row.
+- Tap `?123` for symbols; tap `ABC` to return to letters.
+- Tap `Fn` for F1–F12, arrow keys, Home/End, Page Up/Down, and other editing keys.
+- Long-press a key to type the faint symbol shown in its upper-left corner.
+- The Japanese input key is labeled `JPN` in English.
 
-Both APKs are signed with the developer's Android debug key. Keep the same key to publish in-place updates; a different signing key requires uninstalling existing copies first. Use a dedicated release key for public distribution.
+### Touchpad
 
-## Use
+- Move one finger in the center: move the pointer
+- Tap once: left click
+- Tap with two fingers: right click
+- Long-press and move: drag
+- Move one finger vertically in the right-edge strip: scroll
+- Move two fingers: scroll
 
-1. Open WingRDP (Display), select a saved preset or enter the host, username, and password, then tap **Connect**.
-2. The Input app opens on the secondary display when the RDP session connects.
-3. Type with the QWERTY keyboard. Use the Fn and `?123` layers for shortcuts and symbols. Ctrl, Alt, and Win are on the bottom row.
-4. Use the center of the touchpad for pointer movement and clicks. The right edge is a one-finger scroll strip; two-finger scrolling also works.
+### Input controls
 
-Connection presets are stored in Android Keystore-backed encrypted preferences. Do not commit `conn.json` or any file containing connection credentials.
+- **Display touch ON/OFF**: Enable or disable tapping the main display to click the remote PC. This does not affect the Input touchpad.
+- **Haptics ON/OFF**: Toggle keyboard and touchpad vibration.
+- **Disconnect**: End the RDP session.
 
-## Known limitation
+## Check for updates
 
-Automatic text-cursor (I-beam) changes can fail on some remote environments.
+Tap **Check for updates** in the Display app. If a newer release is available, the official GitHub release page opens. Download and install both the Display and Input APKs when updating.
 
-## License
+## Troubleshooting
 
-Apache License 2.0. See [LICENSE](LICENSE). FreeRDP and OpenSSL are also licensed under Apache License 2.0.
+- **Input opens on the main display**: Move it to the lower display, or reopen WingRDP Input from the app list while the phone is in swivel mode.
+- **No secondary display is found**: Put the LG Wing in swivel mode, then reopen the Display app.
+- **Cannot connect to the PC**: Check Remote Desktop settings, the host/IP, username and password, Windows Firewall, and LAN/VPN connectivity.
+- **APK update fails**: Use APKs from the official release and update both apps. Moving to APKs signed with a different key requires uninstalling the existing apps first.
+
+## Notes
+
+- MediaCodec hardware-decodes H.264 when the server negotiates and sends H.264. Audio uses FreeRDP OpenSL ES.
+- The negotiated codec depends on the RDP server.
+- Developer and build instructions are in [BUILDING.md](BUILDING.md).

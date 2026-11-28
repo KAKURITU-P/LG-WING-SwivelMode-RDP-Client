@@ -35,4 +35,15 @@
     <string name="display_count">Displays found: %1$d</string>
     <string name="display_info_line">  Display %1$d: %2$d × %3$d %4$s</string>
     <string name="display_missing">No secondary display found. Check swivel mode.</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="checking_updates">Checking…</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_message">Version %1$s is available. Open the GitHub release page to download it?</string>
+    <string name="open_release">Open release</string>
+    <string name="not_now">Not now</string>
+    <string name="up_to_date_title">You’re up to date</string>
+    <string name="up_to_date_message">You have the latest version (%1$s).</string>
+    <string name="update_error_title">Could not check for updates</string>
+    <string name="update_error_message">Check your internet connection and try again later.</string>
+    <string name="ok">OK</string>
 </resources>

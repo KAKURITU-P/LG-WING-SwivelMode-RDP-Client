@@ -12,6 +12,7 @@
   （メイン画面に表示されると入力が RDP に届かない。誤配置時は自動で再配置される）
 - リリース済み: [v1.0.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.0)
   （日本語/英語UI、端末言語に追従。APK 2つ添付）
+- 次回: v1.0.1（手動更新確認、READMEを利用者向け操作マニュアル化）
 
 ## 環境
 
@@ -48,7 +49,9 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - タッチパッド右端に1本指スクロール帯を追加（中央はポインター、2本指スクロールも継続）
 - 接続先プロファイル管理、パッド自動起動、切断ボタン（input 側）
 - 日本語・英語 UI（日本語端末は日本語、それ以外の端末は英語）
-- v1.0.0 バージョン更新、README の日英整備
+- Dispに手動更新確認（最新安定版を確認し、公式GitHubリリースページを開く）
+- READMEを日英の利用者向け操作マニュアル化、ビルド手順を `BUILDING.md` に分離
+- v1.0.0 リリース
 - スイベル案内画像、Fn トグル UI 崩れ修正、切断時クラッシュ修正
 - LICENSE（Apache 2.0）、README（クロスビルド手順込み）、リリース v0.1.0
 
@@ -63,7 +66,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] `=` キー（記号レイヤーの `-` を置き換え、Unicode 入力イベントで送信）
 - [ ] I ビーム切替（POINTER_CACHED 再表示が環境によって効かないことがある）
 - [x] リリース用 release ビルド設定（FreeRDP install prefix を Gradle property 化）
-- [x] v1.0.0 Release 作成、APK 2つを添付
+- [ ] v1.0.1 Release 作成、APK 2つを添付
 
 ## 開発中のハマりどころ（再発注意）
 
