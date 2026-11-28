@@ -35,6 +35,7 @@ class KeyboardView @JvmOverloads constructor(
 
     /** status 行の Fn ボタンからレイヤーを切り替える */
     fun toggleFnMode() {
+        cancelRepeat()
         fnMode = !fnMode
         pressedRow = -1
         pressedCol = -1
