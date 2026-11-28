@@ -261,8 +261,8 @@ class KeyboardView @JvmOverloads constructor(
     companion object {
         private const val REPEAT_DELAY = 400L
         private const val REPEAT_INTERVAL = 50L
-        private const val LABEL_BASE_SIZE = 26f
-        private const val LABEL_MIN_SIZE = 20f
+        private const val LABEL_BASE_SIZE = 30f
+        private const val LABEL_MIN_SIZE = 24f
         private const val LABEL_HINT_SIZE = 12f
     }
 }

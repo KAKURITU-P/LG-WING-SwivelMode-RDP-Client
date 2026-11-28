@@ -55,14 +55,14 @@ object KeyLayout {
         KeyDef("@", 0x1A), KeyDef("[", 0x1B), KeyDef("]", 0x2B),
     )
 
-    /** 3行目: ホームポジション（左端 CAPS、右端 Enter） */
+    /** 3行目: ホームポジション（左端 CAPS、右端は ]）。Enter は最下段 */
     val rowA = listOf(
         KeyDef("CAPS", 0x3A, 1.8f),
         KeyDef("A", 0x1E), KeyDef("S", 0x1F), KeyDef("D", 0x20),
         KeyDef("F", 0x21), KeyDef("G", 0x22), KeyDef("H", 0x23),
         KeyDef("J", 0x24), KeyDef("K", 0x25), KeyDef("L", 0x26),
         KeyDef(";", 0x27), KeyDef(":", 0x28),
-        KeyDef("Ent", 0x1C, 1.8f),
+        KeyDef("]", 0x2B),
     )
 
     /** 4行目: 下段（両端 Shift、Chrome RDP 風） */
@@ -76,14 +76,16 @@ object KeyLayout {
     )
 
     /**
-     * 5行目（最下段）: 修飾キー＋Space のみ（Chrome RDP 風）。
+     * 5行目（最下段）: 修飾キー＋Space＋右 Shift＋Ent（最も右側）。
      * 矢印は Fn レイヤー行 3、Fn（レイヤー切替）は status 行に移設済み。
      */
     val rowBottom = listOf(
         KeyDef("Win", 0x5B, 1.2f, isModifier = true),
         KeyDef("Ctrl", 0x1D, 1.2f, isModifier = true),
         KeyDef("Alt", 0x38, 1.2f, isModifier = true),
-        KeyDef("Space", 0x39, 3.5f),
+        KeyDef("Space", 0x39, 2.5f),
+        KeyDef("Shift", 0x2A, 1.5f, isModifier = true),
+        KeyDef("Ent", 0x1C, 1.5f),
     )
 
     // ---- Fn レイヤー（Chrome RDP 風: 左 F 群／中テンキー／右編集キー）----
@@ -105,10 +107,10 @@ object KeyLayout {
         KeyDef("Tab", 0x0F, 1.5f),
         KeyDef("Home", 0x47), KeyDef("End", 0x4F), KeyDef("PgUp", 0x49), KeyDef("PgDn", 0x51),
         KeyDef("Del", 0x53),
+        KeyDef("Esc", 0x01),
         KeyDef("/", 0x35), KeyDef("*", 0x37), KeyDef("-", 0x0C),
         KeyDef("7", 0x08), KeyDef("8", 0x09), KeyDef("9", 0x0A),
         KeyDef("+", 0x0A),
-        KeyDef("Ent", 0x1C, 1.5f),
     )
 
     /** 行 3（13 キー）: CAPS + 矢印群 + テンキー中段 + 記号 */
@@ -118,7 +120,7 @@ object KeyLayout {
         KeyDef("4", 0x05), KeyDef("5", 0x06), KeyDef("6", 0x07),
         KeyDef("0", 0x0B), KeyDef(".", 0x34),
         KeyDef(";", 0x27), KeyDef(":", 0x28),
-        KeyDef("Esc", 0x01, 1.5f),
+        KeyDef("]", 0x2B),
     )
 
     /** 行 4（12 キー）: 通常と同じ（両端 Shift） */
@@ -131,12 +133,14 @@ object KeyLayout {
         KeyDef("Shift", 0x2A, 2.0f, isModifier = true),
     )
 
-    /** 行 5（4 キー）: 通常と同じ */
+    /** 行 5（6 キー）: 通常と同じ */
     val fnRowBottom = listOf(
         KeyDef("Win", 0x5B, 1.2f, isModifier = true),
         KeyDef("Ctrl", 0x1D, 1.2f, isModifier = true),
         KeyDef("Alt", 0x38, 1.2f, isModifier = true),
-        KeyDef("Space", 0x39, 3.5f),
+        KeyDef("Space", 0x39, 2.5f),
+        KeyDef("Shift", 0x2A, 1.5f, isModifier = true),
+        KeyDef("Ent", 0x1C, 1.5f),
     )
     fun rows(fnMode: Boolean): List<List<KeyDef>> = if (fnMode) {
         listOf(fnRowNumber, fnRowQ, fnRowA, fnRowZ, fnRowBottom)
