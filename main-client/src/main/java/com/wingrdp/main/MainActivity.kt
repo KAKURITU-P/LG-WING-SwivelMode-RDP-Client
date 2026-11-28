@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var surfaceView: SurfaceView
     private lateinit var cursorOverlay: CursorOverlayView
     private lateinit var disconnectButton: Button
+    private lateinit var rdpFrame: android.widget.FrameLayout
 
     private var profiles: MutableList<ProfileStore.Profile> = mutableListOf()
 
@@ -99,7 +100,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onDestroy() {
         session?.disconnect()
-        server.stop()
+        if (::server.isInitialized)
+            server.stop()
         super.onDestroy()
     }
 
@@ -255,6 +257,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             setOnClickListener { session?.disconnect() }
         }
         val frame = android.widget.FrameLayout(this).apply {
+            visibility = View.GONE
             addView(surfaceView, android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
@@ -269,17 +272,18 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 android.view.Gravity.TOP or android.view.Gravity.END
             ).apply { setMargins(16, 16, 16, 16) })
         }
+        rdpFrame = frame
 
         root.addView(title)
         root.addView(statusView)
         root.addView(formScroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.35f
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(frame, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(logScroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.35f
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
     }
@@ -348,6 +352,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         statusView.visibility = View.GONE
         formScroll.visibility = View.GONE
         logScroll.visibility = View.GONE
+        rdpFrame.visibility = View.VISIBLE
         surfaceView.visibility = View.VISIBLE
         disconnectButton.visibility = View.VISIBLE
 
@@ -508,10 +513,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         appendLog("RDP 切断: $reason")
         surfaceView.visibility = View.GONE
         disconnectButton.visibility = View.GONE
+        rdpFrame.visibility = View.GONE
         titleView.visibility = View.VISIBLE
         statusView.visibility = View.VISIBLE
         formScroll.visibility = View.VISIBLE
-        logScroll.visibility = View.VISIBLE
+        logScroll.visibility = View.GONE
         session = null
     }
 
