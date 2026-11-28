@@ -16,6 +16,7 @@
 #include <freerdp/settings.h>
 #include <freerdp/channels/channels.h>
 #include <freerdp/pointer.h>
+#include <freerdp/codec/color.h>
 #include <winpr/crt.h>
 #include <winpr/wlog.h>
 #include <winpr/collections.h>
@@ -63,6 +64,13 @@ typedef struct {
     int qhead;
     UINT16 lastX; /* 直近のカーソル位置（クリック時に位置情報として送る） */
     UINT16 lastY;
+    /* 直近のカーソル（RGBA32 正規化済み）。PTR_MSG_TYPE_CACHED 再表示用 */
+    BYTE* lastCursorData;
+    UINT32 lastCursorSize;
+    UINT32 lastHotX;
+    UINT32 lastHotY;
+    UINT32 lastWidth;
+    UINT32 lastHeight;
 } WingContext;
 
 typedef struct {
@@ -133,9 +141,56 @@ static void wing_init_wlog(void)
 
 /* ---- マウスカーソル（pointer update）→ Java オーバーレイへ転送 ---- */
 
+static void wing_send_cursor_bitmap(JNIEnv* env, WingContext* c, jint hotX, jint hotY,
+                                    jint width, jint height, const BYTE* rgbaData)
+{
+    if (!c->callback || !c->onCursorBitmap || !rgbaData || width <= 0 || height <= 0)
+        return;
+    jsize size = (jsize)(width * height * 4);
+    jbyteArray arr = (*env)->NewByteArray(env, size);
+    if (!arr)
+        return;
+    (*env)->SetByteArrayRegion(env, arr, 0, size, (const jbyte*)rgbaData);
+    (*env)->CallVoidMethod(env, c->callback, c->onCursorBitmap,
+                           arr, hotX, hotY, width, height);
+    (*env)->DeleteLocalRef(env, arr);
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+}
+
 static BOOL wing_pointer_new(rdpContext* context, rdpPointer* pointer)
 {
     WingContext* c = (WingContext*)context;
+    if (!pointer->width || !pointer->height)
+        return TRUE;
+
+    /* xor/and mask を RGBA32 に正規化（24bpp/32bpp/モノクロすべて対応） */
+    UINT32 dstSize = (UINT32)pointer->width * pointer->height * 4;
+    BYTE* dst = (BYTE*)calloc(1, dstSize);
+    if (!dst)
+        return TRUE;
+
+    BOOL rc = freerdp_image_copy_from_pointer_data(
+        dst, PIXEL_FORMAT_RGBA32, (UINT32)pointer->width * 4, 0, 0,
+        pointer->width, pointer->height,
+        pointer->xorMaskData, pointer->lengthXorMask,
+        pointer->andMaskData, pointer->lengthAndMask,
+        pointer->xorBpp, c->ctx.gdi ? &c->ctx.gdi->palette : NULL);
+
+    if (!rc) {
+        free(dst);
+        return TRUE;
+    }
+
+    /* 直近カーソルをキャッシュ（PTR_MSG_TYPE_CACHED 再表示用） */
+    free(c->lastCursorData);
+    c->lastCursorData = dst;
+    c->lastCursorSize = dstSize;
+    c->lastHotX = pointer->xPos;
+    c->lastHotY = pointer->yPos;
+    c->lastWidth = pointer->width;
+    c->lastHeight = pointer->height;
+
     JNIEnv* env = NULL;
     int attached = 0;
     if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
@@ -143,27 +198,8 @@ static BOOL wing_pointer_new(rdpContext* context, rdpPointer* pointer)
             return TRUE;
         attached = 1;
     }
-    if (c->callback && c->onCursorBitmap) {
-        jbyteArray xorArr = (*env)->NewByteArray(env, (jsize)pointer->lengthXorMask);
-        if (xorArr && pointer->lengthXorMask > 0)
-            (*env)->SetByteArrayRegion(env, xorArr, 0, (jsize)pointer->lengthXorMask,
-                                       (const jbyte*)pointer->xorMaskData);
-        jbyteArray andArr = (*env)->NewByteArray(env, (jsize)pointer->lengthAndMask);
-        if (andArr && pointer->lengthAndMask > 0)
-            (*env)->SetByteArrayRegion(env, andArr, 0, (jsize)pointer->lengthAndMask,
-                                       (const jbyte*)pointer->andMaskData);
-        (*env)->CallVoidMethod(env, c->callback, c->onCursorBitmap,
-                               xorArr, andArr,
-                               (jint)pointer->xPos, (jint)pointer->yPos,
-                               (jint)pointer->width, (jint)pointer->height,
-                               (jboolean)(pointer->xorBpp <= 8));
-        if (xorArr)
-            (*env)->DeleteLocalRef(env, xorArr);
-        if (andArr)
-            (*env)->DeleteLocalRef(env, andArr);
-        if ((*env)->ExceptionCheck(env))
-            (*env)->ExceptionClear(env);
-    }
+    wing_send_cursor_bitmap(env, c, (jint)pointer->xPos, (jint)pointer->yPos,
+                            (jint)pointer->width, (jint)pointer->height, dst);
     if (attached)
         (*c->vm)->DetachCurrentThread(c->vm);
     return TRUE;
@@ -175,8 +211,26 @@ static void wing_pointer_free(rdpContext* context, rdpPointer* pointer)
 
 static int wing_pointer_set(rdpContext* context, const rdpPointer* pointer)
 {
-    /* New 時点でデータは Java 側に転送済み。Set は表示の切替を意味するが
-     * Java 側は直近ビットマップを保持するため追加処理は不要 */
+    return TRUE;
+}
+
+static int wing_pointer_cached(rdpContext* context, const POINTER_CACHED_UPDATE* cached)
+{
+    /* PTR_MSG_TYPE_CACHED: 直近のカーソルを再表示 */
+    WingContext* c = (WingContext*)context;
+    if (!c->lastCursorData)
+        return TRUE;
+    JNIEnv* env = NULL;
+    int attached = 0;
+    if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
+        if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) != JNI_OK)
+            return TRUE;
+        attached = 1;
+    }
+    wing_send_cursor_bitmap(env, c, (jint)c->lastHotX, (jint)c->lastHotY,
+                            (jint)c->lastWidth, (jint)c->lastHeight, c->lastCursorData);
+    if (attached)
+        (*c->vm)->DetachCurrentThread(c->vm);
     return TRUE;
 }
 
@@ -332,6 +386,7 @@ static BOOL wing_post_connect(freerdp* instance)
         p.SetNull = wing_pointer_set_null;
         p.SetDefault = wing_pointer_set_default;
         graphics_register_pointer(instance->context->graphics, &p);
+        instance->update->pointer->PointerCached = wing_pointer_cached;
     }
 
     LOGI("post_connect: desktop %ux%u",
@@ -440,6 +495,8 @@ static void destroy_session(WingContext* c, JNIEnv* env)
         c->callback = NULL;
     }
     pthread_mutex_destroy(&c->qlock);
+    free(c->lastCursorData);
+    c->lastCursorData = NULL;
 }
 
 static void* session_thread(void* arg)
@@ -570,7 +627,7 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
     c->onDisconnected = (*env)->GetMethodID(env, cls, "onDisconnected",
                                             "(Ljava/lang/String;)V");
     c->onCursorBitmap = (*env)->GetMethodID(env, cls, "onCursorBitmap",
-                                            "([B[BIIIIZ)V");
+                                            "([BIII)V");
     c->onCursorPos = (*env)->GetMethodID(env, cls, "onCursorPos", "(II)V");
     c->onCursorHide = (*env)->GetMethodID(env, cls, "onCursorHide", "()V");
     c->onCursorDefault = (*env)->GetMethodID(env, cls, "onCursorDefault", "()V");

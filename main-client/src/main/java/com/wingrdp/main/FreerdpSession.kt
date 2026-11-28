@@ -24,18 +24,9 @@ class FreerdpSession(
         fun onDisconnected(reason: String)
     }
 
-    /** マウスカーソル（pointer update）の転送先 */
+    /** マウスカーソル（pointer update）の転送先。rgba は R,G,B,A 順の正規化データ */
     interface CursorListener {
-        fun onCursorBitmap(
-            xor: ByteArray,
-            and: ByteArray,
-            hotX: Int,
-            hotY: Int,
-            width: Int,
-            height: Int,
-            mono: Boolean,
-        )
-
+        fun onCursorBitmap(rgba: ByteArray, hotX: Int, hotY: Int, width: Int, height: Int)
         fun onCursorPos(x: Int, y: Int)
         fun onCursorHide()
         fun onCursorDefault()
@@ -88,16 +79,8 @@ class FreerdpSession(
 
     // ---- native から呼ばれるカーソル転送 ----
 
-    fun onCursorBitmap(
-        xor: ByteArray,
-        and: ByteArray,
-        hotX: Int,
-        hotY: Int,
-        width: Int,
-        height: Int,
-        mono: Boolean,
-    ) {
-        cursorListener?.onCursorBitmap(xor, and, hotX, hotY, width, height, mono)
+    fun onCursorBitmap(rgba: ByteArray, hotX: Int, hotY: Int, width: Int, height: Int) {
+        cursorListener?.onCursorBitmap(rgba, hotX, hotY, width, height)
     }
 
     fun onCursorPos(x: Int, y: Int) {
