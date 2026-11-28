@@ -85,8 +85,8 @@ object KeyLayout {
     /** 4行目（12 キー）: Shift + \ + 英字 + 記号 */
     val rowZ = listOf(
         KeyDef("Shift", 0x2A, 1.5f, isModifier = true),
-        KeyDef("\", 0x73, 0.9f),
-        KeyDef("Z", 0x2C, 1.2f, symLabel = """, symSc = 0x03, symShift = true),
+        KeyDef("\\", 0x73, 0.9f),
+        KeyDef("Z", 0x2C, 1.2f, symLabel = "\"", symSc = 0x03, symShift = true),
         KeyDef("X", 0x2D, 1.2f, symLabel = "$", symSc = 0x05, symShift = true),
         KeyDef("C", 0x2E, 1.2f, symLabel = ":", symSc = 0x28),
         KeyDef("V", 0x2F, 1.2f, symLabel = ";", symSc = 0x27),
