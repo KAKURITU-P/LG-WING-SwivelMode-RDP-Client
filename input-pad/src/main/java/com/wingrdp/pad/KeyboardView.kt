@@ -51,6 +51,8 @@ class KeyboardView @JvmOverloads constructor(
     private var pressedRow = -1
     private var pressedCol = -1
     private var repeatRunnable: Runnable? = null
+    private var symRunnable: Runnable? = null
+    private var symFired = false
 
     // ---- 描画 ----
     private val bgPaint = Paint().apply { color = Color.parseColor("#20242B") }
@@ -108,16 +110,16 @@ class KeyboardView @JvmOverloads constructor(
 
                 val cx = x + kw / 2
                 val cy = top + rowH / 2 - (labelPaint.descent() + labelPaint.ascent()) / 2
-                // 通常レイヤー時: 同位置の Fn キーを薄く左上表示（Fn の場所ガイド、IME の副ラベル風）
+                // 通常レイヤー時: 長押し記号を薄く左上表示（副ラベル、IME のスタイル）
                 if (!fnMode) {
-                    val fnDefs = KeyLayout.rows(true)[r].getOrNull(c)
-                    if (fnDefs != null && fnDefs.scancode >= 0 && fnDefs.label != key.label) {
+                    val sym = key.symLabel
+                    if (sym != null) {
                         hintPaint.textSize = LABEL_HINT_SIZE
-                        val ht = hintPaint.measureText(fnDefs.label)
+                        val ht = hintPaint.measureText(sym)
                         val hmaxW = kw - 12f
                         if (hmaxW > 0 && ht > hmaxW)
                             hintPaint.textSize = LABEL_HINT_SIZE * hmaxW / ht
-                        canvas.drawText(fnDefs.label, x + 8f, top + rowH * 0.3f, hintPaint)
+                        canvas.drawText(sym, x + 8f, top + rowH * 0.3f, hintPaint)
                     }
                 }
                 // ラベルがキー幅を超える場合のみ縮小（下限あり、サイズの統一感を保つ）
@@ -161,9 +163,11 @@ class KeyboardView @JvmOverloads constructor(
                 val idx = if (event.actionMasked == MotionEvent.ACTION_DOWN) 0 else event.actionIndex
                 setPressed(keyAt(event.getX(idx), event.getY(idx)))
                 cancelRepeat()
+                cancelSym()
+                symFired = false
                 val key = currentKey() ?: return true
                 if (key.scancode >= 0 && !key.isModifier && !key.isFnToggle) {
-                    scheduleRepeat()
+                    if (key.symLabel != null) scheduleSym() else scheduleRepeat()
                 }
             }
             MotionEvent.ACTION_MOVE -> {
@@ -171,21 +175,25 @@ class KeyboardView @JvmOverloads constructor(
                 if (p.first != pressedRow || p.second != pressedCol) {
                     setPressed(p)
                     cancelRepeat()
+                    cancelSym()
+                    symFired = false
                     val key = currentKey()
                     if (key != null && key.scancode >= 0 && !key.isModifier && !key.isFnToggle) {
-                        scheduleRepeat()
+                        if (key.symLabel != null) scheduleSym() else scheduleRepeat()
                     }
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val key = currentKey()
                 cancelRepeat()
+                cancelSym()
                 pressedRow = -1
                 pressedCol = -1
-                if (event.actionMasked == MotionEvent.ACTION_UP && key != null) {
+                if (event.actionMasked == MotionEvent.ACTION_UP && key != null && !symFired) {
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onKeyReleased(key)
                 }
+                symFired = false
                 invalidate()
             }
         }
@@ -254,14 +262,41 @@ class KeyboardView @JvmOverloads constructor(
         repeatRunnable = null
     }
 
+    // ---- 長押しで記号入力（副ラベルの記号）----
+
+    private fun scheduleSym() {
+        val key = currentKey() ?: return
+        val symSc = key.symSc
+        val symShift = key.symShift
+        val ext = symSc in KeyLayout.EXT_KEYS
+        val baseSc = key.scancode
+        val r = Runnable {
+            val cur = currentKey()
+            if (cur != null && cur.scancode == baseSc && pressedRow >= 0) {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                symFired = true
+                listener?.onKey(symSc, Mods(shift = symShift), ext)
+            }
+        }
+        handler.postDelayed(r, SYM_LONG_PRESS)
+        symRunnable = r
+    }
+
+    private fun cancelSym() {
+        symRunnable?.let { handler.removeCallbacks(it) }
+        symRunnable = null
+    }
+
     override fun onDetachedFromWindow() {
         cancelRepeat()
+        cancelSym()
         super.onDetachedFromWindow()
     }
 
     companion object {
         private const val REPEAT_DELAY = 400L
         private const val REPEAT_INTERVAL = 50L
+        private const val SYM_LONG_PRESS = 300L
         private const val LABEL_BASE_SIZE = 30f
         private const val LABEL_MIN_SIZE = 24f
         private const val LABEL_HINT_SIZE = 12f

@@ -79,18 +79,26 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             setPadding(16, 8, 16, 8)
         }
 
-        val disconnectButton = android.widget.Button(this).apply {
+        val disconnectButton = android.widget.TextView(this).apply {
             text = "切断"
-            textSize = 11f
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setPadding(28, 14, 28, 14)
+            setBackgroundColor(Color.parseColor("#2E3440"))
             setOnClickListener {
                 client.send(EventJson.disconnect())
                 statusView.text = "[$displayIdLabel] 切断要求を送信しました"
             }
         }
 
-        val fnButton = android.widget.Button(this).apply {
+        val fnButton = android.widget.TextView(this).apply {
             text = "Fn"
-            textSize = 11f
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setPadding(28, 14, 28, 14)
+            setBackgroundColor(Color.parseColor("#2E3440"))
             setOnClickListener { v ->
                 keyboard.toggleFnMode()
                 v.setBackgroundColor(
