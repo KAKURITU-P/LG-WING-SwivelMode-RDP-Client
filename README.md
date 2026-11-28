@@ -103,6 +103,10 @@ adb install -r input-pad/build/outputs/apk/debug/input-pad-debug.apk
 1. WingRDP (display) を起動し、接続先（ホスト/ユーザー/パスワード）を設定 → 「接続」
    - 接続先は「接続先を保存」でプロファイル化できる（Spinner から選択）
 2. RDP 接続が確立すると WingRDP (input) がサブ画面に自動起動する
+   - **注意: WingRDP (input) はセカンドスクリーン（下画面）に表示されていないと動作しません。**
+     メイン画面に表示されている場合、入力は RDP セッションに届きません。
+     （誤ってメイン画面で起動した場合、input 側が自動でセカンド画面へ再配置しますが、
+     正しくサブ画面に表示されているか確認してください）
 3. 下画面のキーボード＋タッチパッドで操作:
    - 左端縦列: 半/全・Tab・Ctrl・Shift
    - 下段: Alt・Win・Space・Ent
