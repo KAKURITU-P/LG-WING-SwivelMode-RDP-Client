@@ -56,6 +56,8 @@ typedef struct {
     InputMsg queue[QUEUE_CAP];
     volatile int qcount;
     int qhead;
+    UINT16 lastX; /* 直近のカーソル位置（クリック時に位置情報として送る） */
+    UINT16 lastY;
 } WingContext;
 
 static WingContext* g_session = NULL;
@@ -248,6 +250,8 @@ static void drain_queue(WingContext* c)
             break;
         }
         case MSG_MOVE:
+            c->lastX = (UINT16)m.a;
+            c->lastY = (UINT16)m.b;
             freerdp_input_send_mouse_event(input, PTR_FLAGS_MOVE,
                                            (UINT16)m.a, (UINT16)m.b);
             break;
@@ -276,7 +280,8 @@ static void drain_queue(WingContext* c)
             UINT16 flags = (m.a == 1) ? PTR_FLAGS_BUTTON1 : PTR_FLAGS_BUTTON2;
             if (m.flags & 1)
                 flags |= PTR_FLAGS_DOWN;
-            freerdp_input_send_mouse_event(input, flags, 0, 0);
+            /* ボタンイベントにも現在のカーソル位置を添える（環境依存の位置リセット回避） */
+            freerdp_input_send_mouse_event(input, flags, c->lastX, c->lastY);
             break;
         }
         }

@@ -22,8 +22,10 @@ import java.util.Date
 
 class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.Listener {
 
+    private lateinit var titleView: TextView
     private lateinit var statusView: TextView
     private lateinit var logView: TextView
+    private lateinit var logScroll: ScrollView
     private lateinit var formPanel: LinearLayout
     private lateinit var hostInput: EditText
     private lateinit var userInput: EditText
@@ -33,9 +35,9 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var server: InputServer
     private var session: FreerdpSession? = null
 
-    // リモートデスクトップの解像度（Phase 2 は固定。Phase 4 でプロファイル化）
-    private val remoteW = 1920
-    private val remoteH = 1080
+    // リモートデスクトップの解像度（接続時に SurfaceView の実サイズへ合わせる）
+    private var remoteW = 1920
+    private var remoteH = 1080
 
     // パッドの相対移動をリモートカーソル位置に変換する
     private var cursorX = remoteW / 2
@@ -94,6 +96,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             setTextColor(Color.WHITE)
             setPadding(48, 40, 48, 16)
         }
+        titleView = title
 
         statusView = TextView(this).apply {
             text = "起動中…"
@@ -173,6 +176,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
 
         val logScroll = ScrollView(this).apply { addView(logView) }
+        this.logScroll = logScroll
 
         root.addView(title)
         root.addView(statusView)
@@ -187,14 +191,27 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     private fun beginConnect(host: String, user: String, pass: String) {
-        appendLog("RDP 接続開始: $host ($remoteW x $remoteH)")
-        surfaceView.visibility = View.VISIBLE
+        // 全画面化: リモート解像度を SurfaceView の実サイズに合わせるため
+        titleView.visibility = View.GONE
+        statusView.visibility = View.GONE
         formPanel.visibility = View.GONE
-        surfaceView.holder.setFixedSize(remoteW, remoteH)
-        if (surfaceView.holder.surface?.isValid == true) {
-            startSession(host, user, pass)
-        } else {
+        logScroll.visibility = View.GONE
+        surfaceView.visibility = View.VISIBLE
+
+        surfaceView.post {
+            val w = surfaceView.width
+            val h = surfaceView.height
+            if (w > 0 && h > 0) {
+                remoteW = w
+                remoteH = h
+            }
+            appendLog("RDP 接続開始: $host ($remoteW x $remoteH)")
+            surfaceView.holder.setFixedSize(remoteW, remoteH)
             pendingConnect = { startSession(host, user, pass) }
+            if (surfaceView.holder.surface?.isValid == true) {
+                pendingConnect?.invoke()
+                pendingConnect = null
+            }
         }
     }
 
@@ -327,7 +344,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     override fun onDisconnected(reason: String) = runOnUiThread {
         appendLog("RDP 切断: $reason")
         surfaceView.visibility = View.GONE
+        titleView.visibility = View.VISIBLE
+        statusView.visibility = View.VISIBLE
         formPanel.visibility = View.VISIBLE
+        logScroll.visibility = View.VISIBLE
         session = null
     }
 
