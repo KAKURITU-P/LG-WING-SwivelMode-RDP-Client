@@ -506,6 +506,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onConnected() = runOnUiThread {
         appendLog("RDP 接続確立 — パッドで操作できます")
+        // パッドが未起動なら自動でサブ画面に起動する
+        launchPadOnSecondary()
     }
 
     override fun onDisconnected(reason: String) = runOnUiThread {

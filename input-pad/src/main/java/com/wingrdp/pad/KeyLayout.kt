@@ -108,11 +108,10 @@ object KeyLayout {
 
     val fnRowA = listOf(
         KeyDef("Ctrl", 0x1D, 1.8f, isModifier = true),
-        KeyDef("App", 0x5D), KeyDef("NumLk", 0x45), KeyDef("Print", 0x37),
-        KeyDef("A", 0x1E), KeyDef("S", 0x1F), KeyDef("D", 0x20),
-        KeyDef("F", 0x21), KeyDef("G", 0x22),
+        KeyDef("←", 0x4B), KeyDef("↓", 0x50), KeyDef("↑", 0x48), KeyDef("→", 0x4D),
+        KeyDef("Home", 0x47), KeyDef("End", 0x4F), KeyDef("PgUp", 0x49), KeyDef("PgDn", 0x51),
+        KeyDef("Esc", 0x01), KeyDef("Del", 0x53),
         KeyDef(";", 0x27), KeyDef(":", 0x28),
-        KeyDef("]", 0x2B),
     )
 
     val fnRowZ = listOf(
@@ -120,7 +119,7 @@ object KeyLayout {
         KeyDef("Z", 0x2C), KeyDef("X", 0x2D), KeyDef("C", 0x2E),
         KeyDef("V", 0x2F), KeyDef("B", 0x30), KeyDef("N", 0x31),
         KeyDef("M", 0x32),
-        KeyDef("CAPS", 0x3A), KeyDef("Menu", 0x5D), KeyDef("\\", 0x73),
+        KeyDef(",", 0x33), KeyDef(".", 0x34), KeyDef("/", 0x35),
         KeyDef("無変", 0x84), KeyDef("変換", 0x85),
     )
 

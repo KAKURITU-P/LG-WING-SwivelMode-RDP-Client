@@ -63,7 +63,7 @@ class KeyboardView @JvmOverloads constructor(
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#5E6B78")
         textSize = LABEL_HINT_SIZE
-        textAlign = Paint.Align.CENTER
+        textAlign = Paint.Align.LEFT
     }
 
     private val rows get() = KeyLayout.rows(fnMode)
@@ -97,16 +97,16 @@ class KeyboardView @JvmOverloads constructor(
 
                 val cx = x + kw / 2
                 val cy = top + rowH / 2 - (labelPaint.descent() + labelPaint.ascent()) / 2
-                // 通常レイヤー時: 同位置の Fn キーを薄く上段表示（Fn の場所ガイド）
+                // 通常レイヤー時: 同位置の Fn キーを薄く左上表示（Fn の場所ガイド、IME の副ラベル風）
                 if (!fnMode) {
                     val fnDefs = KeyLayout.rows(true)[r].getOrNull(c)
                     if (fnDefs != null && fnDefs.scancode >= 0 && fnDefs.label != key.label) {
                         hintPaint.textSize = LABEL_HINT_SIZE
                         val ht = hintPaint.measureText(fnDefs.label)
-                        val hmaxW = kw - 10f
+                        val hmaxW = kw - 12f
                         if (hmaxW > 0 && ht > hmaxW)
                             hintPaint.textSize = LABEL_HINT_SIZE * hmaxW / ht
-                        canvas.drawText(fnDefs.label, cx, top + rowH * 0.24f, hintPaint)
+                        canvas.drawText(fnDefs.label, x + 8f, top + rowH * 0.34f, hintPaint)
                     }
                 }
                 // ラベルがキー幅を超える場合は縮小（文字かぶり防止）
