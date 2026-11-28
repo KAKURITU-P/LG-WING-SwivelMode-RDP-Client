@@ -627,7 +627,7 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
     c->onDisconnected = (*env)->GetMethodID(env, cls, "onDisconnected",
                                             "(Ljava/lang/String;)V");
     c->onCursorBitmap = (*env)->GetMethodID(env, cls, "onCursorBitmap",
-                                            "([BIII)V");
+                                            "([BIIII)V");
     c->onCursorPos = (*env)->GetMethodID(env, cls, "onCursorPos", "(II)V");
     c->onCursorHide = (*env)->GetMethodID(env, cls, "onCursorHide", "()V");
     c->onCursorDefault = (*env)->GetMethodID(env, cls, "onCursorDefault", "()V");

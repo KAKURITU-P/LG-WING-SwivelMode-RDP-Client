@@ -91,7 +91,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
 
         val title = TextView(this).apply {
-            text = "WingRDP"
+            text = "WingRDP (display)"
             textSize = 20f
             setTextColor(Color.WHITE)
             setPadding(48, 40, 48, 16)
