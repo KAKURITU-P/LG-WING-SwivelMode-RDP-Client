@@ -66,22 +66,24 @@ object KeyLayout {
         KeyDef("]", 0x2B),
     )
 
-    /** 4行目: 下段 */
+    /** 4行目: 下段（無変換/変換は削除） */
     val rowZ = listOf(
         KeyDef("Shift", 0x2A, 2.0f, isModifier = true),
         KeyDef("Z", 0x2C), KeyDef("X", 0x2D), KeyDef("C", 0x2E),
         KeyDef("V", 0x2F), KeyDef("B", 0x30), KeyDef("N", 0x31),
         KeyDef("M", 0x32),
         KeyDef(",", 0x33), KeyDef(".", 0x34), KeyDef("/", 0x35),
-        KeyDef("無変", 0x84), KeyDef("変換", 0x85),
     )
 
-    /** 5行目（最下段）: 修飾キー・スペース・Fn */
+    /**
+     * 5行目（最下段）: Ctrl/Win/Alt 修飾＋小さめ Space＋矢印。
+     * Fn（レイヤー切替）は status 行の切断ボタン横に移設。
+     */
     val rowBottom = listOf(
-        KeyDef("Win", 0x5B, 1.3f, isModifier = true),
-        KeyDef("Alt", 0x38, 1.3f, isModifier = true),
-        KeyDef("Fn", -1, 1.3f, isFnToggle = true),
-        KeyDef("Space", 0x39, 5.0f),
+        KeyDef("Win", 0x5B, 1.2f, isModifier = true),
+        KeyDef("Ctrl", 0x1D, 1.2f, isModifier = true),
+        KeyDef("Alt", 0x38, 1.2f, isModifier = true),
+        KeyDef("Space", 0x39, 3.0f),
         KeyDef("←", 0x4B), KeyDef("↑", 0x48), KeyDef("↓", 0x50), KeyDef("→", 0x4D),
     )
 
@@ -124,10 +126,10 @@ object KeyLayout {
     )
 
     val fnRowBottom = listOf(
-        KeyDef("Win", 0x5B, 1.3f, isModifier = true),
-        KeyDef("Alt", 0x38, 1.3f, isModifier = true),
-        KeyDef("Fn", -1, 1.3f, isFnToggle = true),
-        KeyDef("Space", 0x39, 5.0f),
+        KeyDef("Win", 0x5B, 1.2f, isModifier = true),
+        KeyDef("Ctrl", 0x1D, 1.2f, isModifier = true),
+        KeyDef("Alt", 0x38, 1.2f, isModifier = true),
+        KeyDef("Space", 0x39, 3.0f),
         KeyDef("←", 0x4B), KeyDef("↑", 0x48), KeyDef("↓", 0x50), KeyDef("→", 0x4D),
     )
 

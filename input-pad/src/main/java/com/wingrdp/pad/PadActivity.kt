@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity
 class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Listener {
 
     private lateinit var statusView: TextView
+    private lateinit var keyboard: KeyboardView
     private lateinit var client: PadClient
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,19 +88,35 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             }
         }
 
+        val fnButton = android.widget.Button(this).apply {
+            text = "Fn"
+            textSize = 11f
+            setOnClickListener { v ->
+                keyboard.toggleFnMode()
+                v.setBackgroundColor(
+                    if (keyboard.isFnMode()) Color.parseColor("#B48EAD")
+                    else Color.parseColor("#FFFFFF")
+                )
+            }
+        }
+
         val statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             addView(statusView, LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
             ))
+            addView(fnButton, LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(8, 4, 4, 4) })
             addView(disconnectButton, LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(8, 4, 12, 4) })
         }
 
-        val keyboard = KeyboardView(this).apply { listener = this@PadActivity }
+        keyboard = KeyboardView(this).apply { listener = this@PadActivity }
         val touchpad = TouchPadView(this).apply { listener = this@PadActivity }
 
         root.addView(statusRow)

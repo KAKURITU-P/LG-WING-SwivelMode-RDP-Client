@@ -50,6 +50,7 @@ class TouchPadView @JvmOverloads constructor(
 
     private var dragging = false
     private var longPressFired = false
+    private var multiTapDone = false /* 2 本指タップ判定済み: 後続 UP で左クリック誤発を防止 */
 
     private val longPressRunnable = Runnable {
         if (pointers == 1 && totalDist < TAP_MAX_DIST) {
@@ -90,6 +91,7 @@ class TouchPadView @JvmOverloads constructor(
                 downTime = event.eventTime
                 totalDist = 0f
                 longPressFired = false
+                multiTapDone = false
                 handler.postDelayed(longPressRunnable, LONG_PRESS_TIME)
             }
 
@@ -139,6 +141,7 @@ class TouchPadView @JvmOverloads constructor(
                     // 2 本指タップ判定（ほぼ動かず上げた場合）
                     if (totalDist < TAP_MAX_DIST && event.eventTime - downTime < TAP_MAX_TIME) {
                         listener?.onTap("right")
+                        multiTapDone = true
                     }
                     // 残った 1 本で再開
                     pointers = 1
@@ -155,7 +158,7 @@ class TouchPadView @JvmOverloads constructor(
                 if (dragging) {
                     dragging = false
                     listener?.onButton("left", false)
-                } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                } else if (event.actionMasked == MotionEvent.ACTION_UP && !multiTapDone) {
                     val elapsed = event.eventTime - downTime
                     if (pointers == 1 && totalDist < TAP_MAX_DIST && elapsed < TAP_MAX_TIME) {
                         listener?.onTap("left")
@@ -163,6 +166,7 @@ class TouchPadView @JvmOverloads constructor(
                 }
                 pointers = 0
                 longPressFired = false
+                multiTapDone = false
             }
         }
         return true
