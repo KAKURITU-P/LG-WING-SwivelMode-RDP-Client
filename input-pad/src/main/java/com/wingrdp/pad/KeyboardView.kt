@@ -27,6 +27,7 @@ class KeyboardView @JvmOverloads constructor(
 
     interface Listener {
         fun onKey(scancode: Int, mods: Mods, ext: Boolean)
+        fun onUnicode(codePoint: Int)
         /** 修飾キーのトグル解除（2 回押し）時に単発発砲するための通知 */
         fun onModTap(scancode: Int, ext: Boolean)
     }
@@ -37,6 +38,7 @@ class KeyboardView @JvmOverloads constructor(
     fun toggleFnMode() {
         cancelRepeat()
         fnMode = !fnMode
+        symbolMode = false
         pressedRow = -1
         pressedCol = -1
         invalidate()
@@ -46,6 +48,7 @@ class KeyboardView @JvmOverloads constructor(
 
     private val mods = Mods()
     private var fnMode = false
+    private var symbolMode = false
 
     private val handler = Handler(Looper.getMainLooper())
     private var pressedRow = -1
@@ -79,7 +82,7 @@ class KeyboardView @JvmOverloads constructor(
         textAlign = Paint.Align.LEFT
     }
 
-    private val rows get() = KeyLayout.rows(fnMode)
+    private val rows get() = KeyLayout.rows(fnMode, symbolMode)
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
@@ -95,7 +98,7 @@ class KeyboardView @JvmOverloads constructor(
             for (c in defs.indices) {
                 val key = defs[c]
                 val kw = key.weight / totalWeight * w
-                if (key.scancode < 0) {
+                if (key.scancode < 0 && key.unicodeCodePoint == null) {
                     x += kw
                     continue
                 }
@@ -103,7 +106,7 @@ class KeyboardView @JvmOverloads constructor(
                 rect.set(x + 1, top + 1, x + kw - 1, top + rowH - 1)
 
                 val paint = when {
-                    key.isFnToggle && fnMode -> fnOnPaint
+                    (key.isFnToggle && fnMode) || (key.isSymbolToggle && symbolMode) -> fnOnPaint
                     key.isModifier && modifierOn(key) -> modifierOnPaint
                     isPressed -> keyPressedPaint
                     key.isModifier -> modifierPaint
@@ -170,7 +173,7 @@ class KeyboardView @JvmOverloads constructor(
                 cancelSym()
                 symFired = false
                 val key = currentKey() ?: return true
-                if (key.scancode >= 0 && !key.isModifier && !key.isFnToggle) {
+                if (key.scancode >= 0 && !key.isModifier && !key.isFnToggle && !key.isSymbolToggle) {
                     if (key.symLabel != null) scheduleSym() else scheduleRepeat()
                 }
             }
@@ -182,7 +185,7 @@ class KeyboardView @JvmOverloads constructor(
                     cancelSym()
                     symFired = false
                     val key = currentKey()
-                    if (key != null && key.scancode >= 0 && !key.isModifier && !key.isFnToggle) {
+                    if (key != null && key.scancode >= 0 && !key.isModifier && !key.isFnToggle && !key.isSymbolToggle) {
                         if (key.symLabel != null) scheduleSym() else scheduleRepeat()
                     }
                 }
@@ -219,6 +222,11 @@ class KeyboardView @JvmOverloads constructor(
         when {
             key.isFnToggle -> {
                 fnMode = !fnMode
+                symbolMode = false
+            }
+            key.isSymbolToggle -> {
+                symbolMode = !symbolMode
+                fnMode = false
             }
             key.isModifier -> {
                 val wasOn = modifierOn(key)
@@ -232,9 +240,19 @@ class KeyboardView @JvmOverloads constructor(
                 if (wasOn)
                     listener?.onModTap(key.scancode, key.scancode in KeyLayout.EXT_KEYS)
             }
+            key.unicodeCodePoint != null -> {
+                listener?.onUnicode(key.unicodeCodePoint)
+                mods.shift = false
+            }
             key.scancode >= 0 -> {
                 val ext = key.scancode in KeyLayout.EXT_KEYS
-                listener?.onKey(key.scancode, mods, ext)
+                val sendMods = Mods(
+                    ctrl = mods.ctrl,
+                    shift = mods.shift || key.tapShift,
+                    alt = mods.alt,
+                    win = mods.win,
+                )
+                listener?.onKey(key.scancode, sendMods, ext)
                 // スマホ IME 風: 通常キーを打った後は Shift だけ自動解除
                 // （Ctrl/Alt/Win はロック保持して Ctrl+C 等の連続入力を可能にする）
                 mods.shift = false

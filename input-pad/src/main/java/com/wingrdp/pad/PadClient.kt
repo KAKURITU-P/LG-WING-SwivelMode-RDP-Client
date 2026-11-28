@@ -15,7 +15,10 @@ import kotlin.concurrent.thread
  * すべてワーカースレッドで実行する（NetworkOnMainThreadException 回避）。
  * 切断を検知すると 2 秒待って自動再接続する。
  */
-class PadClient(private val onState: (String) -> Unit) {
+class PadClient(
+    initialDisplayTouchEnabled: Boolean = true,
+    private val onState: (String) -> Unit,
+) {
 
     private val outQueue = LinkedBlockingQueue<String>()
     private var socket: Socket? = null
@@ -25,6 +28,9 @@ class PadClient(private val onState: (String) -> Unit) {
 
     @Volatile
     private var stopped = false
+
+    @Volatile
+    private var displayTouchEnabled = initialDisplayTouchEnabled
 
     fun start() {
         stopped = false
@@ -46,6 +52,11 @@ class PadClient(private val onState: (String) -> Unit) {
         outQueue.offer(line)
     }
 
+    fun setDisplayTouchEnabled(enabled: Boolean) {
+        displayTouchEnabled = enabled
+        send(EventJson.displayTouch(enabled))
+    }
+
     private fun connectLoop() {
         while (!stopped) {
             try {
@@ -54,7 +65,7 @@ class PadClient(private val onState: (String) -> Unit) {
                 s.connect(InetSocketAddress("127.0.0.1", PORT), 3000)
                 socket = s
                 val w = BufferedWriter(OutputStreamWriter(s.getOutputStream()))
-                w.write(EventJson.hello())
+                w.write(EventJson.hello(displayTouchEnabled))
                 w.newLine()
                 w.flush()
                 connected = true

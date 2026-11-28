@@ -15,6 +15,13 @@
 #include <freerdp/input.h>
 #include <freerdp/settings.h>
 #include <freerdp/channels/channels.h>
+#include <freerdp/channels/rdpgfx.h>
+#include <freerdp/client/cmdline.h>
+#include <freerdp/client/rdpgfx.h>
+#include <freerdp/gdi/gfx.h>
+#include <freerdp/addin.h>
+#include <freerdp/event.h>
+#include <freerdp/client/channels.h>
 #include <freerdp/pointer.h>
 #include <freerdp/codec/color.h>
 #include <winpr/crt.h>
@@ -35,7 +42,7 @@
 
 #define QUEUE_CAP 256
 
-enum { MSG_KEY = 0, MSG_MOVE = 1, MSG_WHEEL = 2, MSG_BTN = 3 };
+enum { MSG_KEY = 0, MSG_MOVE = 1, MSG_WHEEL = 2, MSG_BTN = 3, MSG_UNICODE = 4 };
 
 /* key flags: bit0 = down, bit1 = extended */
 typedef struct {
@@ -296,16 +303,60 @@ static BOOL wing_pointer_set_default(rdpContext* context)
 
 /* ---- FreeRDP コールバック ---- */
 
+static void wing_channel_connected(void* context, ChannelConnectedEventArgs* e);
+static void wing_channel_disconnected(void* context, ChannelDisconnectedEventArgs* e);
+
 static BOOL wing_pre_connect(freerdp* instance)
 {
     rdpSettings* s = instance->context->settings;
+    if (PubSub_SubscribeChannelConnected(instance->context->pubSub,
+                                         wing_channel_connected) != CHANNEL_RC_OK ||
+        PubSub_SubscribeChannelDisconnected(instance->context->pubSub,
+                                            wing_channel_disconnected) != CHANNEL_RC_OK) {
+        LOGE("Could not subscribe to FreeRDP channel events");
+        return FALSE;
+    }
     /* Windows 標準 RDP に対して標準的なセキュリティ層を許可 */
     freerdp_settings_set_bool(s, FreeRDP_NlaSecurity, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_TlsSecurity, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_RdpSecurity, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_AutoLogonEnabled, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, TRUE);
+
+    /* Enable server audio playback and the RDP Graphics Pipeline. */
+    freerdp_settings_set_bool(s, FreeRDP_AudioPlayback, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_SupportGraphicsPipeline, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_GfxH264, TRUE);
+    /* Clipboard redirection has no client handler in this app. */
+    freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, FALSE);
+
+    if (freerdp_client_load_addins(instance->context->channels, s) != TRUE) {
+        LOGE("Failed to load FreeRDP client add-ins");
+        return FALSE;
+    }
     return TRUE;
+}
+
+static void wing_channel_connected(void* context, ChannelConnectedEventArgs* e)
+{
+    WingContext* c = (WingContext*)context;
+    if (!c || !e || !c->ctx.gdi)
+        return;
+    if (strcmp(e->name, RDPGFX_DVC_CHANNEL_NAME) == 0) {
+        if (!gdi_graphics_pipeline_init(c->ctx.gdi, (RdpgfxClientContext*)e->pInterface))
+            LOGE("Could not initialize RDPGFX graphics pipeline");
+        else
+            LOGI("RDPGFX graphics pipeline initialized");
+    }
+}
+
+static void wing_channel_disconnected(void* context, ChannelDisconnectedEventArgs* e)
+{
+    WingContext* c = (WingContext*)context;
+    if (!c || !e || !c->ctx.gdi)
+        return;
+    if (strcmp(e->name, RDPGFX_DVC_CHANNEL_NAME) == 0)
+        gdi_graphics_pipeline_uninit(c->ctx.gdi, (RdpgfxClientContext*)e->pInterface);
 }
 
 /* Windows 標準 RDP は自己署名証明書を使うため、このセッションでは無条件に受け入れる */
@@ -413,6 +464,14 @@ static void queue_push(WingContext* c, const InputMsg* m)
     pthread_mutex_unlock(&c->qlock);
 }
 
+static UINT16 wheel_event_flags(UINT16 axis_flag, int delta)
+{
+    /* MS-RDPBCGR carries the signed wheel delta in a 9-bit two's-complement field. */
+    if (delta > 255) delta = 255;
+    if (delta < -256) delta = -256;
+    return (UINT16)(axis_flag | ((UINT16)delta & WheelRotationMask));
+}
+
 static void drain_queue(WingContext* c)
 {
     freerdp* instance = c->ctx.instance;
@@ -436,6 +495,11 @@ static void drain_queue(WingContext* c)
             freerdp_input_send_keyboard_event(input, flags, m.a);
             break;
         }
+        case MSG_UNICODE: {
+            UINT16 flags = (m.flags & 1) ? KBD_FLAGS_DOWN : KBD_FLAGS_RELEASE;
+            freerdp_input_send_unicode_keyboard_event(input, flags, m.a);
+            break;
+        }
         case MSG_MOVE:
             c->lastX = (UINT16)m.a;
             c->lastY = (UINT16)m.b;
@@ -446,19 +510,11 @@ static void drain_queue(WingContext* c)
             int dx = (INT16)m.a;
             int dy = (INT16)m.b;
             if (dy != 0) {
-                UINT16 flags = PTR_FLAGS_WHEEL;
-                int steps = dy < 0 ? -dy : dy;
-                if (steps > 255) steps = 255;
-                if (dy < 0) flags |= PTR_FLAGS_WHEEL_NEGATIVE;
-                flags |= (UINT16)steps;
+                UINT16 flags = wheel_event_flags(PTR_FLAGS_WHEEL, dy);
                 freerdp_input_send_mouse_event(input, flags, 0, 0);
             }
             if (dx != 0) {
-                UINT16 flags = PTR_FLAGS_HWHEEL;
-                int steps = dx < 0 ? -dx : dx;
-                if (steps > 255) steps = 255;
-                if (dx < 0) flags |= PTR_FLAGS_WHEEL_NEGATIVE;
-                flags |= (UINT16)steps;
+                UINT16 flags = wheel_event_flags(PTR_FLAGS_HWHEEL, dx);
                 freerdp_input_send_mouse_event(input, flags, 0, 0);
             }
             break;
@@ -606,6 +662,14 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
         return -1;
     }
 
+    if (freerdp_register_addin_provider(freerdp_channels_load_static_addin_entry, 0) !=
+        CHANNEL_RC_OK) {
+        LOGE("nativeConnect: could not register static channel provider");
+        freerdp_context_free(instance);
+        freerdp_free(instance);
+        return -1;
+    }
+
     /* freerdp_context_new が確保した context を WingContext として使う
      * （別途 calloc すると FreeRDP 内部の context と乖離して壊れる） */
     WingContext* c = (WingContext*)instance->context;
@@ -708,6 +772,28 @@ Java_com_wingrdp_main_FreerdpSession_nativeKey(JNIEnv* env, jobject thiz, jint s
         m.flags = (UINT8)((down ? 1 : 0) | (ext ? 2 : 0));
         m.a = (UINT16)scancode;
         m.b = 0;
+        queue_push(c, &m);
+    }
+    pthread_mutex_unlock(&g_session_lock);
+}
+
+JNIEXPORT void JNICALL
+Java_com_wingrdp_main_FreerdpSession_nativeUnicodeKey(JNIEnv* env, jobject thiz, jint codePoint)
+{
+    /* RDP Unicode keyboard events carry one UTF-16 code unit. Current virtual keys are BMP. */
+    if (codePoint < 0 || codePoint > 0xFFFF)
+        return;
+
+    pthread_mutex_lock(&g_session_lock);
+    WingContext* c = g_session;
+    if (c && c->running) {
+        InputMsg m;
+        m.type = MSG_UNICODE;
+        m.flags = 1;
+        m.a = (UINT16)codePoint;
+        m.b = 0;
+        queue_push(c, &m);
+        m.flags = 0;
         queue_push(c, &m);
     }
     pthread_mutex_unlock(&g_session_lock);

@@ -56,6 +56,8 @@ class FreerdpSession(
         nativeKey(scancode, down, ext)
     }
 
+    fun sendUnicode(codePoint: Int) = nativeUnicodeKey(codePoint)
+
     fun sendMouseMove(x: Int, y: Int) = nativeMouseMove(x, y)
 
     fun sendWheel(dx: Int, dy: Int) = nativeWheel(dx, dy)
@@ -110,6 +112,8 @@ class FreerdpSession(
     private external fun nativeDisconnect()
 
     private external fun nativeKey(scancode: Int, down: Boolean, ext: Boolean)
+
+    private external fun nativeUnicodeKey(codePoint: Int)
 
     private external fun nativeMouseMove(x: Int, y: Int)
 

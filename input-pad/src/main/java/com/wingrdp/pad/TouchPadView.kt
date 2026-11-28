@@ -14,7 +14,7 @@ import kotlin.math.hypot
 
 /**
  * タッチパッド。
- * - 1 本指スライド: カーソル移動（相対 delta 送信）
+ * - 1 本指スライド: カーソル移動（右端のスクロール帯では縦スクロール）
  * - 軽タップ: 左クリック / 2 本指タップ: 右クリック
  * - 2 本指スライド: スクロール
  * - 長押し: 左ボタン押下（ドラッグ）
@@ -35,7 +35,7 @@ class TouchPadView @JvmOverloads constructor(
 
     /** 指の移動 → カーソル移動の係数（Phase 3 で加速カーブに置換） */
     var sensitivity = 1.8f
-    var scrollFactor = 0.45f
+    var scrollFactor = 1.5f
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -45,11 +45,14 @@ class TouchPadView @JvmOverloads constructor(
     private var lastY = 0f
     private var last2X = 0f
     private var last2Y = 0f
+    private var scrollRemainderX = 0f
+    private var scrollRemainderY = 0f
     private var downTime = 0L
     private var totalDist = 0f
 
     private var dragging = false
     private var longPressFired = false
+    private var oneFingerScroll = false
     private var multiTapDone = false /* 2 本指タップ判定済み: 後続 UP で左クリック誤発を防止 */
 
     private val longPressRunnable = Runnable {
@@ -73,6 +76,16 @@ class TouchPadView @JvmOverloads constructor(
         textSize = 30f
         textAlign = Paint.Align.CENTER
     }
+    private val scrollLanePaint = Paint().apply { color = Color.parseColor("#20252D") }
+    private val scrollDividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#3B4553")
+        strokeWidth = 3f
+    }
+    private val scrollLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#68778A")
+        textSize = 22f
+        textAlign = Paint.Align.CENTER
+    }
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
@@ -80,6 +93,13 @@ class TouchPadView @JvmOverloads constructor(
         val cy = height / 2f
         canvas.drawCircle(cx, cy, width / 4f, ringPaint)
         canvas.drawText("TRACKPAD", cx, cy - (labelPaint.descent() + labelPaint.ascent()) / 2, labelPaint)
+
+        val laneLeft = width * (1f - SCROLL_STRIP_RATIO)
+        canvas.drawRect(laneLeft, 0f, width.toFloat(), height.toFloat(), scrollLanePaint)
+        canvas.drawLine(laneLeft, 0f, laneLeft, height.toFloat(), scrollDividerPaint)
+        val laneCenter = (laneLeft + width) / 2f
+        canvas.drawText("↕", laneCenter, height / 2f - 8f, scrollLabelPaint)
+        canvas.drawText("SCROLL", laneCenter, height / 2f + 28f, scrollLabelPaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -92,11 +112,14 @@ class TouchPadView @JvmOverloads constructor(
                 totalDist = 0f
                 longPressFired = false
                 multiTapDone = false
-                handler.postDelayed(longPressRunnable, LONG_PRESS_TIME)
+                oneFingerScroll = event.x >= width * (1f - SCROLL_STRIP_RATIO)
+                if (!oneFingerScroll)
+                    handler.postDelayed(longPressRunnable, LONG_PRESS_TIME)
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
                 pointers = 2
+                oneFingerScroll = false
                 // 長押しドラッグは 2 本目で中断
                 handler.removeCallbacks(longPressRunnable)
                 if (dragging) {
@@ -107,6 +130,8 @@ class TouchPadView @JvmOverloads constructor(
                 lastY = event.getY(0)
                 last2X = event.getX(1)
                 last2Y = event.getY(1)
+                scrollRemainderX = 0f
+                scrollRemainderY = 0f
                 downTime = event.eventTime
                 totalDist = 0f
             }
@@ -116,7 +141,13 @@ class TouchPadView @JvmOverloads constructor(
                     val dx = event.x - lastX
                     val dy = event.y - lastY
                     totalDist += hypot(dx, dy)
-                    if (dragging || !longPressFired) {
+                    if (oneFingerScroll) {
+                        val scaledY = dy * scrollFactor + scrollRemainderY
+                        val scrollY = scaledY.toInt()
+                        scrollRemainderY = scaledY - scrollY
+                        if (scrollY != 0)
+                            listener?.onScroll(0, scrollY)
+                    } else if (dragging || !longPressFired) {
                         emitMove(dx, dy)
                     }
                     lastX = event.x
@@ -127,10 +158,15 @@ class TouchPadView @JvmOverloads constructor(
                     val midDx = (nx0 + nx1) / 2 - (lastX + last2X) / 2
                     val midDy = (ny0 + ny1) / 2 - (lastY + last2Y) / 2
                     totalDist += hypot(midDx, midDy)
-                    listener?.onScroll(
-                        (midDx * scrollFactor).toInt(),
-                        (midDy * scrollFactor).toInt(),
-                    )
+                    val scaledX = midDx * scrollFactor + scrollRemainderX
+                    val scaledY = midDy * scrollFactor + scrollRemainderY
+                    val scrollX = scaledX.toInt()
+                    val scrollY = scaledY.toInt()
+                    scrollRemainderX = scaledX - scrollX
+                    scrollRemainderY = scaledY - scrollY
+                    if (scrollX != 0 || scrollY != 0) {
+                        listener?.onScroll(scrollX, scrollY)
+                    }
                     lastX = nx0; lastY = ny0
                     last2X = nx1; last2Y = ny1
                 }
@@ -148,6 +184,9 @@ class TouchPadView @JvmOverloads constructor(
                     val remain = if (event.actionIndex == 0) 1 else 0
                     lastX = event.getX(remain)
                     lastY = event.getY(remain)
+                    oneFingerScroll = lastX >= width * (1f - SCROLL_STRIP_RATIO)
+                    scrollRemainderX = 0f
+                    scrollRemainderY = 0f
                     downTime = event.eventTime
                     totalDist = 0f
                 }
@@ -160,11 +199,14 @@ class TouchPadView @JvmOverloads constructor(
                     listener?.onButton("left", false)
                 } else if (event.actionMasked == MotionEvent.ACTION_UP && !multiTapDone) {
                     val elapsed = event.eventTime - downTime
-                    if (pointers == 1 && totalDist < TAP_MAX_DIST && elapsed < TAP_MAX_TIME) {
+                    if (!oneFingerScroll && pointers == 1 && totalDist < TAP_MAX_DIST && elapsed < TAP_MAX_TIME) {
                         listener?.onTap("left")
                     }
                 }
                 pointers = 0
+                oneFingerScroll = false
+                scrollRemainderX = 0f
+                scrollRemainderY = 0f
                 longPressFired = false
                 multiTapDone = false
             }
@@ -185,6 +227,7 @@ class TouchPadView @JvmOverloads constructor(
     }
 
     companion object {
+        private const val SCROLL_STRIP_RATIO = 0.16f
         private const val TAP_MAX_DIST = 24f
         private const val TAP_MAX_TIME = 250L
         private const val LONG_PRESS_TIME = 400L

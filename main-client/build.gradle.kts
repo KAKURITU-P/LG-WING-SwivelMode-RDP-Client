@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val freerdpInstallRoot = providers.gradleProperty("FREERDP_INSTALL_ROOT")
+    .orElse(providers.environmentVariable("FREERDP_INSTALL_ROOT"))
+    .orElse("freerdp-media-install")
+
 android {
     namespace = "com.wingrdp.main"
     compileSdk = 34
@@ -12,8 +16,8 @@ android {
         applicationId = "com.wingrdp.main"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     compileOptions {
@@ -38,9 +42,15 @@ android {
         externalNativeBuild {
             cmake {
                 arguments += listOf(
-                    "-DFREERDP_INSTALL_ROOT=H:/AIcoder/LGWingRDP/freerdp-build-arm64/install"
+                    "-DFREERDP_INSTALL_ROOT=${rootProject.file(freerdpInstallRoot).absolutePath}"
                 )
             }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
@@ -48,4 +58,5 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.security:security-crypto:1.1.0")
 }

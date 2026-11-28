@@ -41,24 +41,26 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - FreeRDP 2.11.2 の arm64 クロスビルド（libfreerdp2.so / libwinpr2.so、core のみ）
 - JNI 統合（wingrdp.c: 接続/イベントループ/入力キュー/GDI blit/カーソル転送）
 - RDP 接続（NLA/TLS）・画面描画（実画面解像度 1:1）・マウスカーソル描画
-- キーボード（Gboard 風配置＋左端縦列 半/全・Tab・Ctrl・Shift、長押し記号、Fn レイヤー）
+- キーボード（上部ツールバー＋QWERTY 配置、Ctrl/Alt/Win 最下段、記号/Fn レイヤー、触覚 ON/OFF 設定）
 - タッチパッド（移動/タップ/2 本指タップ/スクロール/長押しドラッグ）
+- Disp 側 RDP 表示の immersive 全画面化（切断時はシステムバーを復帰）
+- Input 側に Disp タッチ ON/OFF を追加（状態保存・再接続時同期。OFF は Disp の画面タップのみ無効）
+- タッチパッド右端に1本指スクロール帯を追加（中央はポインター、2本指スクロールも継続）
 - 接続先プロファイル管理、パッド自動起動、切断ボタン（input 側）
 - スイベル案内画像、Fn トグル UI 崩れ修正、切断時クラッシュ修正
 - LICENSE（Apache 2.0）、README（クロスビルド手順込み）、リリース v0.1.0
 
 ## 残タスク（Phase 4）
 
-- [ ] **プロファイル暗号化**（EncryptedSharedPreferences）
-  - 判断済み: 端末ロック＋FBE で実質保護されるため急ぎではない。
-    **配布・他人利用を想定するなら必須**。対象は `ProfileStore.kt`（平文 JSON）。
-- [ ] **RemoteFX/H.264 ハードデコード**（描画性能。現状ソフト GDI blit で重い）
-  - FreeRDP 再ビルド（Codec 有効化）＋MediaCodec 連携の実装が必要
-- [ ] **リモートオーディオ**（rdpsnd チャンネル＋AudioTrack。現状 WITH_CHANNELS=OFF）
-- [ ] パッド加速カーブ（現在係数 2 の線形。感度フィードバックが出たら調整）
-- [ ] `=` キー（JIS に物理キーが無い → Unicode 入力イベントで対応可能）
+- [x] **プロファイル暗号化**（EncryptedSharedPreferences）
+  - `ProfileStore.kt` を Android Keystore-backed `EncryptedSharedPreferences` に移行。
+    旧 `wingrdp_profiles` の JSON は初回読み込み時に暗号化領域へ移し、暗号化保存成功後に旧平文領域を消去する。
+- [x] **H.264 ハードデコード**（FreeRDP の RDPGFX Graphics Pipeline と Android MediaCodec を有効化）
+- [x] **リモートオーディオ**（rdpsnd チャンネル＋FreeRDP OpenSL ES 出力。Android AudioTrack ではなく NDK 音声 API を利用）
+- [ ] パッド加速カーブと2本指スクロール速度の実機調整（スクロール係数1.5、小数デルタ累積とRDP負方向ホイール符号化を修正。最終的な体感調整は継続）
+- [x] `=` キー（記号レイヤーの `-` を置き換え、Unicode 入力イベントで送信）
 - [ ] I ビーム切替（POINTER_CACHED 再表示が環境によって効かないことがある）
-- [ ] リリース用 release ビルド（現状 debug のみ）。配布時は暗号化も必須化
+- [x] リリース用 release ビルド設定（version 0.2.0、FreeRDP install prefix を Gradle property 化）
 
 ## 開発中のハマりどころ（再発注意）
 
@@ -97,9 +99,9 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 
 ## 配列設計の決定事項（経緯）
 
-- 試行錯誤の履歴: 記号変則配置（0.75 weight）→ 廃止（均等配置に戻す）→
-  Chrome RDP 風 Fn 3 分分割 → 最終形は「Gboard 風配置 + 左端縦列（半/全・Tab・Ctrl・Shift）」
-- 最下段: Alt / Win / Space / Ent（Ent が最も右側。Ctrl は左端縦列へ移動）
+- 現行: 上部ツールバー（半/全・Esc・Tab・?123・,・.・ー・Fn）、QWERTY 本体、
+  最下段（Ctrl・Alt・Win・Space・Enter）
+- `?123` は記号レイヤー（JIS スキャンコードで送信）、`Fn` はファンクション/編集レイヤーを切り替える
 - 長押し記号は Gboard 準拠（q=% w=￥ e=| r=^ t=[ y=] u=< i=> o={ p=}、
   a=@ s=# d=$ f=_ g=& h=- j=( k=) l=~、x=" c=' v=: b=; n=! m=?）
   - **f=_ は「ろ」キー Shift（0x73+S）で送る**（0x0D+S は l=~ と重複のため）

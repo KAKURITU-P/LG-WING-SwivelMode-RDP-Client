@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Build
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.Display
@@ -11,6 +12,8 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -54,6 +57,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private var activeMods: List<Int> = emptyList()
 
     private var pendingConnect: (() -> Unit)? = null
+    @Volatile private var displayTouchEnabled = true
+    private var immersiveRdp = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -102,6 +107,43 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         if (::server.isInitialized)
             server.stop()
         super.onDestroy()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && immersiveRdp) setRdpImmersive(true)
+    }
+
+    private fun setRdpImmersive(enabled: Boolean) {
+        immersiveRdp = enabled
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(!enabled)
+                window.insetsController?.let { controller ->
+                    if (enabled) {
+                        controller.hide(WindowInsets.Type.systemBars())
+                        controller.systemBarsBehavior =
+                            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    } else {
+                        controller.show(WindowInsets.Type.systemBars())
+                    }
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = if (enabled) {
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                        View.SYSTEM_UI_FLAG_FULLSCREEN or
+                        View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                        View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                        View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                } else {
+                    View.SYSTEM_UI_FLAG_VISIBLE
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("WingRDP", "immersive mode unavailable: ${e.message}")
+        }
     }
 
     private fun buildUi() {
@@ -342,6 +384,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     private fun beginConnect(host: String, user: String, pass: String) {
+        setRdpImmersive(true)
         // 全画面化: リモート解像度を SurfaceView の実サイズに合わせるため
         titleView.visibility = View.GONE
         statusView.visibility = View.GONE
@@ -381,6 +424,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     /** 上画面タッチをリモート画面のマウスイベントに変換 */
     private fun handleSurfaceTouch(v: View, e: MotionEvent): Boolean {
+        if (!displayTouchEnabled) return true
         val s = session ?: return false
         if (!s.isConnected) return false
         if (v.width == 0 || v.height == 0) return false
@@ -404,6 +448,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     private fun handleInputEvent(s: FreerdpSession, o: JSONObject) {
         when (o.optString("t")) {
+            "unicode" -> s.sendUnicode(o.optInt("cp"))
             "key" -> applyKey(
                 s,
                 sc = o.optInt("sc"),
@@ -512,6 +557,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onDisconnected(reason: String) = runOnUiThread {
         appendLog("RDP 切断: $reason")
+        setRdpImmersive(false)
         surfaceView.visibility = View.GONE
         rdpFrame.visibility = View.GONE
         titleView.visibility = View.VISIBLE
@@ -536,15 +582,27 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     override fun onEvent(json: String) {
-        val s = session
-        if (s != null && s.isConnected) {
-            try {
-                handleInputEvent(s, JSONObject(json))
-            } catch (e: Exception) {
-                Log.e("WingRDP", "event parse: ${e.message}")
+        try {
+            val event = JSONObject(json)
+            when (event.optString("t")) {
+                "hello" -> displayTouchEnabled = event.optBoolean("displayTouch", true)
+                "display_touch" -> {
+                    displayTouchEnabled = event.optBoolean("enabled", true)
+                    runOnUiThread {
+                        appendLog("Dispタッチ ${if (displayTouchEnabled) "ON" else "OFF"}")
+                    }
+                }
+                else -> {
+                    val s = session
+                    if (s != null && s.isConnected) {
+                        handleInputEvent(s, event)
+                    } else {
+                        runOnUiThread { appendLog(formatEvent(json)) }
+                    }
+                }
             }
-        } else {
-            runOnUiThread { appendLog(formatEvent(json)) }
+        } catch (e: Exception) {
+            Log.e("WingRDP", "event parse: ${e.message}")
         }
     }
 

@@ -6,7 +6,8 @@ package com.wingrdp.pad
  */
 object EventJson {
 
-    fun hello(): String = """{"t":"hello","app":"wingpad","v":1}"""
+    fun hello(displayTouchEnabled: Boolean): String =
+        """{"t":"hello","app":"wingpad","v":1,"displayTouch":$displayTouchEnabled}"""
 
     fun key(sc: Int, down: Boolean, mods: Mods, ext: Boolean): String {
         val c = if (mods.ctrl) 1 else 0
@@ -16,6 +17,8 @@ object EventJson {
         val e = if (ext) 1 else 0
         return """{"t":"key","sc":$sc,"down":$down,"c":$c,"s":$s,"a":$a,"w":$w,"e":$e}"""
     }
+
+    fun unicode(codePoint: Int): String = """{"t":"unicode","cp":$codePoint}"""
 
     fun mouse(dx: Int, dy: Int): String =
         """{"t":"mouse","dx":$dx,"dy":$dy}"""
@@ -32,6 +35,9 @@ object EventJson {
 
     /** セッション切断要求 */
     fun disconnect(): String = """{"t":"disconnect"}"""
+
+    fun displayTouch(enabled: Boolean): String =
+        """{"t":"display_touch","enabled":$enabled}"""
 
     fun scroll(dx: Int, dy: Int): String =
         """{"t":"scroll","dx":$dx,"dy":$dy}"""

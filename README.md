@@ -4,6 +4,8 @@ LG Wing のスイベルモード向け RDP クライアント。
 上画面に Windows セッションを表示し、下画面をキーボード＋タッチパッドとして使う
 2 アプリ構成のクライアント。FreeRDP ベース。
 
+最新リリース: [v0.2.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v0.2.0)
+
 ```
 上画面（6.8"）: RDP セッション表示（WingRDP (display)）
 下画面（3.9"）: JIS キーボード + タッチパッド（WingRDP (input)）
@@ -19,6 +21,7 @@ LG Wing のスイベルモード向け RDP クライアント。
 - 2 アプリは `127.0.0.1:3390` のローカル TCP（行区切り JSON）で入力イベントを転送
 - RDP 接続確立時にパッドを自動起動（サブ画面 / Display 4）
 - 入力側の「切断」ボタンでメインに切断要求を送信
+- 接続プロファイルは Android Keystore-backed の暗号化ストレージに保存
 
 ## 必要なもの
 
@@ -36,7 +39,7 @@ LG Wing のスイベルモード向け RDP クライアント。
 | 場所 | 内容 |
 |---|---|
 | `local.properties` | `sdk.dir`（Android SDK パス） |
-| `main-client/build.gradle.kts` | `FREERDP_INSTALL_ROOT`（FreeRDP install prefix） |
+| Gradle property / environment variable | `FREERDP_INSTALL_ROOT`（FreeRDP install prefix。未指定時はプロジェクト直下の `freerdp-media-install`） |
 | `main-client/build.gradle.kts` | `ndkVersion` |
 | `main-client/src/main/cpp/CMakeLists.txt` | 事前ビルド FreeRDP の IMPORTED パス（変数で渡す） |
 
@@ -73,53 +76,56 @@ cmake -S freerdp -B freerdp-build-arm64 -G Ninja \
   -DCMAKE_INSTALL_PREFIX=<prefix> \
   -DOPENSSL_ROOT_DIR=<OpenSSL root> \
   -DWITH_CLIENT=OFF -DWITH_SERVER=OFF -DWITH_SAMPLE=OFF -DWITH_TESTING=OFF \
-  -DWITH_CHANNELS=OFF -DWITH_DYNAMIC_CHANNELS=OFF -DWITH_WINPR_TOOLS=OFF
+  -DWITH_CHANNELS=ON -DWITH_CLIENT_CHANNELS=ON -DBUILTIN_CHANNELS=ON \
+  -DCHANNEL_RDPGFX=ON -DCHANNEL_RDPSND=ON -DCHANNEL_DRDYNVC=ON \
+  -DWITH_MEDIACODEC=ON -DWITH_OPENSLES=ON -DWITH_FFMPEG=OFF \
+  -DWITH_WINPR_TOOLS=OFF
 
-ninja libfreerdp/libfreerdp2.so winpr/libwinpr/libwinpr2.so
+cmake --build freerdp-build-arm64 --target freerdp-client freerdp winpr --parallel 8
+cmake --install freerdp-build-arm64
 ```
 
-client/common は WITH_CLIENT=OFF でもビルドされるため、全体ビルドではなく
-core の 2 つの .so をターゲット指定してビルドし、手動で install 構成を作る:
+GDI はソフトウェア描画のまま、H.264 デコードを Android MediaCodec に渡す RDPGFX
+Graphics Pipeline を使います。音声は rdpsnd と OpenSL ES で出力します。Gradle の
+`FREERDP_INSTALL_ROOT` は install prefix を指し、次の共有ライブラリを
+`main-client/src/main/jniLibs/arm64-v8a/` に配置します:
 
 ```
-install/lib/libfreerdp2.so, libwinpr2.so
-install/include/  ← freerdp/include, winpr/include, 生成ヘッダ（winpr/include/winpr/wtypes.h 等）
+install/lib/libfreerdp-client2.so, libfreerdp2.so, libwinpr2.so
 ```
 
-注意: 生成ヘッダ（wtypes.h、opensslconf.h、bn_conf.h、dso_conf.h など）が
-0 バイトのまま残ることがある（dofile 失敗時に空ファイルが残る）。
-ビルド失敗時は空の生成ヘッダを削除してから make し直すこと。
 
 ### 3. Gradle ビルド
 
 ```bash
-./gradlew assembleDebug
-adb install -r main-client/build/outputs/apk/debug/main-client-debug.apk
-adb install -r input-pad/build/outputs/apk/debug/input-pad-debug.apk
+./gradlew -PFREERDP_INSTALL_ROOT=../freerdp-media-install assembleRelease
+adb install -r main-client/build/outputs/apk/release/main-client-release.apk
+adb install -r input-pad/build/outputs/apk/release/input-pad-release.apk
 ```
+
+両 Release APK は開発用 debug keystore で署名されます。更新配布を継続するには、この鍵を安全に保管してください。鍵を失うと既存インストールを更新できなくなるため、公開配布向けには専用の署名鍵を設定してください。
 
 ## 使用方法
 
-1. WingRDP (display) を起動し、接続先（ホスト/ユーザー/パスワード）を設定 → 「接続」
-   - 接続先は「接続先を保存」でプロファイル化できる（Spinner から選択）
+1. WingRDP (display) を起動し、「接続先を保存」の上にあるプルダウンから登録済み接続先を選択するか、ホスト・ユーザー名・パスワードを入力して「接続」
+   - 新しい接続先は名前を入力して「接続先を保存」。選択中の接続先は「選択中を削除」で消去できます。
+   - 接続情報は端末内の暗号化ストレージに保存されます。認証情報を含む `conn.json` はリポジトリに置かないでください。
 2. RDP 接続が確立すると WingRDP (input) がサブ画面に自動起動する
    - **注意: WingRDP (input) はセカンドスクリーン（下画面）に表示されていないと動作しません。**
      メイン画面に表示されている場合、入力は RDP セッションに届きません。
      （誤ってメイン画面で起動した場合、input 側が自動でセカンド画面へ再配置しますが、
      正しくサブ画面に表示されているか確認してください）
 3. 下画面のキーボード＋タッチパッドで操作:
-   - 左端縦列: 半/全・Tab・Ctrl・Shift
-   - 下段: Alt・Win・Space・Ent
-   - キー長押しで記号入力（キー左上の副ラベル表示）
-   - パッド: 1 本指スライド＝移動、タップ＝左クリック、2 本指タップ＝右クリック、
-     2 本指スライド＝スクロール、長押し＝ドラッグ
-   - status 行: Fn（レイヤー切替）、切断（メインに切断要求）
+   - QWERTY 配列、最下段に Ctrl・Alt・Win、長押し可能な Fn レイヤーと記号レイヤー
+   - パッド中央: 1 本指スライド＝ポインター、タップ＝左クリック、2 本指タップ＝右クリック、長押し＝ドラッグ
+   - パッド右端: 1 本指の縦スクロール帯。2 本指スクロールも使用できます。
+   - Input の切替で Disp 側の画面タッチを ON/OFF。触覚フィードバックも設定できます。
+   - RDP 接続中は Disp の表示を全画面化します。接続を切るとシステムバーを戻します。
 
 ## 既知の制限
 
-- 描画はソフトウェア GDI のフレームバッファ blit（RemoteFX/H.264 未対応）
-- 接続先パスワードは平文で SharedPreferences に保存（端末内のみ。暗号化は未実装）
-- `=` は JIS キーボードに物理キーが無いため長押し記号から省略
+- H.264 は RDPGFX と Android MediaCodec のハードウェアデコードに対応。実際に使われるかはサーバーとのネゴシエーションと配信コーデックに依存します。
+- 音声出力は FreeRDP rdpsnd の OpenSL ES バックエンドを使用します。
 - テキストカーソル（I ビーム）への自動切替はキャッシュ再表示のみで正常動作しない場合がある
 
 ## ライセンス

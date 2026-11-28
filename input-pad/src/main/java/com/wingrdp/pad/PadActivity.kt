@@ -17,17 +17,26 @@ import androidx.appcompat.app.AppCompatActivity
 class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Listener {
 
     private lateinit var statusView: TextView
+    private lateinit var hapticsButton: TextView
+    private lateinit var displayTouchButton: TextView
     private lateinit var keyboard: KeyboardView
+    private lateinit var touchpad: TouchPadView
     private lateinit var client: PadClient
+    private var hapticsEnabled = true
+    private var displayTouchEnabled = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         android.util.Log.d("WingPad", "PadActivity onCreate displayId=${display?.displayId}")
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enterImmersive()
+        hapticsEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getBoolean(KEY_HAPTICS, true)
+        displayTouchEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getBoolean(KEY_DISPLAY_TOUCH, true)
         buildUi()
 
-        client = PadClient { state ->
+        client = PadClient(initialDisplayTouchEnabled = displayTouchEnabled) { state ->
             runOnUiThread {
                 statusView.text = "[$displayIdLabel] $state"
                 android.util.Log.d("WingPad", "state=$state")
@@ -92,21 +101,32 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             }
         }
 
-        val fnButton = android.widget.TextView(this).apply {
-            text = "Fn"
+        displayTouchButton = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.WHITE)
             gravity = android.view.Gravity.CENTER
-            setPadding(28, 14, 28, 14)
-            setBackgroundColor(Color.parseColor("#2E3440"))
-            setOnClickListener { v ->
-                keyboard.toggleFnMode()
-                v.setBackgroundColor(
-                    if (keyboard.isFnMode()) Color.parseColor("#B48EAD")
-                    else Color.parseColor("#2E3440")
-                )
-            }
+            setPadding(12, 14, 12, 14)
+            setOnClickListener { setDisplayTouchEnabled(!displayTouchEnabled) }
         }
+        updateDisplayTouchButton()
+
+        keyboard = KeyboardView(this).apply {
+            listener = this@PadActivity
+            isHapticFeedbackEnabled = hapticsEnabled
+        }
+        touchpad = TouchPadView(this).apply {
+            listener = this@PadActivity
+            isHapticFeedbackEnabled = hapticsEnabled
+        }
+
+        hapticsButton = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setPadding(16, 14, 16, 14)
+            setOnClickListener { setHapticsEnabled(!hapticsEnabled) }
+        }
+        updateHapticsButton(hapticsButton)
 
         val statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -114,18 +134,19 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             addView(statusView, LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
             ))
-            addView(fnButton, LinearLayout.LayoutParams(
+            addView(hapticsButton, LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(8, 4, 4, 4) })
+            ).apply { setMargins(4, 4, 4, 4) })
+            addView(displayTouchButton, LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(4, 4, 4, 4) })
             addView(disconnectButton, LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(8, 4, 12, 4) })
         }
-
-        keyboard = KeyboardView(this).apply { listener = this@PadActivity }
-        val touchpad = TouchPadView(this).apply { listener = this@PadActivity }
 
         root.addView(statusRow)
         // 下画面 1080x1240: キーボード 6 割 / パッド 4 割
@@ -136,6 +157,39 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f
         ))
         setContentView(root)
+    }
+
+    private fun setHapticsEnabled(enabled: Boolean) {
+        hapticsEnabled = enabled
+        keyboard.isHapticFeedbackEnabled = enabled
+        touchpad.isHapticFeedbackEnabled = enabled
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_HAPTICS, enabled)
+            .apply()
+        updateHapticsButton(hapticsButton)
+    }
+
+    private fun updateHapticsButton(button: TextView) {
+        button.text = if (hapticsEnabled) "振動 ON" else "振動 OFF"
+        button.setBackgroundColor(
+            if (hapticsEnabled) Color.parseColor("#5E81AC") else Color.parseColor("#2E3440")
+        )
+    }
+
+    private fun setDisplayTouchEnabled(enabled: Boolean) {
+        displayTouchEnabled = enabled
+        client.setDisplayTouchEnabled(enabled)
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_DISPLAY_TOUCH, enabled)
+            .apply()
+        updateDisplayTouchButton()
+    }
+
+    private fun updateDisplayTouchButton() {
+        displayTouchButton.text = if (displayTouchEnabled) "Dispタッチ ON" else "Dispタッチ OFF"
+        displayTouchButton.setBackgroundColor(
+            if (displayTouchEnabled) Color.parseColor("#5E81AC") else Color.parseColor("#2E3440")
+        )
     }
 
     override fun onDestroy() {
@@ -154,6 +208,10 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         client.send(EventJson.tapMod(scancode, ext))
     }
 
+    override fun onUnicode(codePoint: Int) {
+        client.send(EventJson.unicode(codePoint))
+    }
+
     // ---- TouchPadView.Listener ----
 
     override fun onMove(dx: Int, dy: Int) {
@@ -170,5 +228,11 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
 
     override fun onScroll(dx: Int, dy: Int) {
         client.send(EventJson.scroll(dx, dy))
+    }
+
+    companion object {
+        private const val PREFS = "wingrdp_pad_settings"
+        private const val KEY_HAPTICS = "haptics_enabled"
+        private const val KEY_DISPLAY_TOUCH = "display_touch_enabled"
     }
 }
