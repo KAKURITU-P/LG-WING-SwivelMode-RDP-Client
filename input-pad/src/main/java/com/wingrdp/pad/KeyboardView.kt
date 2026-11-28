@@ -303,6 +303,6 @@ class KeyboardView @JvmOverloads constructor(
         private const val SYM_LONG_PRESS = 300L
         private const val LABEL_BASE_SIZE = 30f
         private const val LABEL_MIN_SIZE = 24f
-        private const val LABEL_HINT_SIZE = 12f
+        private const val LABEL_HINT_SIZE = 16f
     }
 }
