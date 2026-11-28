@@ -32,54 +32,55 @@ object KeyLayout {
         0x5B, 0x5C, 0x5D,
     )
 
-    // ---- 通常レイヤー（記号は狭く変則配置し、ローマ字キーを広く）----
+    // ---- 通常レイヤー（初期の均等配置に戻す）----
 
-    /** 1行目（15 キー）: 半角/全角, 数字段, 記号群（狭）, BS */
+    /** 1行目（15 キー）: 半角/全角, 数字段, 記号, BS */
     val rowNumber = listOf(
-        KeyDef("半/全", 0x29, 1.4f),
-        KeyDef("1", 0x02, 1.0f), KeyDef("2", 0x03, 1.0f), KeyDef("3", 0x04, 1.0f),
-        KeyDef("4", 0x05, 1.0f), KeyDef("5", 0x06, 1.0f), KeyDef("6", 0x07, 1.0f),
-        KeyDef("7", 0x08, 1.0f), KeyDef("8", 0x09, 1.0f), KeyDef("9", 0x0A, 1.0f),
-        KeyDef("0", 0x0B, 1.0f),
-        KeyDef("-", 0x0C, 0.75f), KeyDef("^", 0x0D, 0.75f), KeyDef("￥", 0x7D, 0.75f),
-        KeyDef("@", 0x1A, 0.75f), KeyDef("[", 0x1B, 0.75f), KeyDef("]", 0x2B, 0.75f),
-        KeyDef("BS", 0x0E, 1.4f),
+        KeyDef("半/全", 0x29, 1.5f),
+        KeyDef("1", 0x02), KeyDef("2", 0x03), KeyDef("3", 0x04),
+        KeyDef("4", 0x05), KeyDef("5", 0x06), KeyDef("6", 0x07),
+        KeyDef("7", 0x08), KeyDef("8", 0x09), KeyDef("9", 0x0A),
+        KeyDef("0", 0x0B),
+        KeyDef("-", 0x0C), KeyDef("^", 0x0D), KeyDef("￥", 0x7D),
+        KeyDef("BS", 0x0E, 1.5f),
     )
 
-    /** 2行目（11 キー）: Tab + 英字のみ */
+    /** 2行目（14 キー）: Tab, QWERTY 上段, 記号 */
     val rowQ = listOf(
         KeyDef("Tab", 0x0F, 1.5f),
-        KeyDef("Q", 0x10, 1.2f), KeyDef("W", 0x11, 1.2f), KeyDef("E", 0x12, 1.2f),
-        KeyDef("R", 0x13, 1.2f), KeyDef("T", 0x14, 1.2f), KeyDef("Y", 0x15, 1.2f),
-        KeyDef("U", 0x16, 1.2f), KeyDef("I", 0x17, 1.2f), KeyDef("O", 0x18, 1.2f),
-        KeyDef("P", 0x19, 1.2f),
+        KeyDef("Q", 0x10), KeyDef("W", 0x11), KeyDef("E", 0x12),
+        KeyDef("R", 0x13), KeyDef("T", 0x14), KeyDef("Y", 0x15),
+        KeyDef("U", 0x16), KeyDef("I", 0x17), KeyDef("O", 0x18),
+        KeyDef("P", 0x19),
+        KeyDef("@", 0x1A), KeyDef("[", 0x1B), KeyDef("]", 0x2B),
     )
 
-    /** 3行目（13 キー）: CAPS + 英字 + 記号（狭） */
+    /** 3行目（13 キー）: CAPS + ホームポジション + 記号 */
     val rowA = listOf(
-        KeyDef("CAPS", 0x3A, 1.7f),
-        KeyDef("A", 0x1E, 1.2f), KeyDef("S", 0x1F, 1.2f), KeyDef("D", 0x20, 1.2f),
-        KeyDef("F", 0x21, 1.2f), KeyDef("G", 0x22, 1.2f), KeyDef("H", 0x23, 1.2f),
-        KeyDef("J", 0x24, 1.2f), KeyDef("K", 0x25, 1.2f), KeyDef("L", 0x26, 1.2f),
-        KeyDef(";", 0x27, 0.75f), KeyDef(":", 0x28, 0.75f),
+        KeyDef("CAPS", 0x3A, 1.8f),
+        KeyDef("A", 0x1E), KeyDef("S", 0x1F), KeyDef("D", 0x20),
+        KeyDef("F", 0x21), KeyDef("G", 0x22), KeyDef("H", 0x23),
+        KeyDef("J", 0x24), KeyDef("K", 0x25), KeyDef("L", 0x26),
+        KeyDef(";", 0x27), KeyDef(":", 0x28),
+        KeyDef("]", 0x2B),
     )
 
-    /** 4行目（11 キー）: 左 Shift + 英字 + 記号（狭） */
+    /** 4行目（11 キー）: Shift + 下段英字 + 記号 */
     val rowZ = listOf(
-        KeyDef("Shift", 0x2A, 1.8f, isModifier = true),
-        KeyDef("Z", 0x2C, 1.2f), KeyDef("X", 0x2D, 1.2f), KeyDef("C", 0x2E, 1.2f),
-        KeyDef("V", 0x2F, 1.2f), KeyDef("B", 0x30, 1.2f), KeyDef("N", 0x31, 1.2f),
-        KeyDef("M", 0x32, 1.2f),
-        KeyDef(",", 0x33, 0.75f), KeyDef(".", 0x34, 0.75f), KeyDef("/", 0x35, 0.75f),
+        KeyDef("Shift", 0x2A, 2.0f, isModifier = true),
+        KeyDef("Z", 0x2C), KeyDef("X", 0x2D), KeyDef("C", 0x2E),
+        KeyDef("V", 0x2F), KeyDef("B", 0x30), KeyDef("N", 0x31),
+        KeyDef("M", 0x32),
+        KeyDef(",", 0x33), KeyDef(".", 0x34), KeyDef("/", 0x35),
     )
 
     /** 5行目（5 キー）: 修飾キー + Space + Ent */
     val rowBottom = listOf(
-        KeyDef("Win", 0x5B, 1.1f, isModifier = true),
-        KeyDef("Ctrl", 0x1D, 1.1f, isModifier = true),
-        KeyDef("Alt", 0x38, 1.1f, isModifier = true),
-        KeyDef("Space", 0x39, 2.8f),
-        KeyDef("Ent", 0x1C, 1.4f),
+        KeyDef("Win", 0x5B, 1.2f, isModifier = true),
+        KeyDef("Ctrl", 0x1D, 1.2f, isModifier = true),
+        KeyDef("Alt", 0x38, 1.2f, isModifier = true),
+        KeyDef("Space", 0x39, 3.0f),
+        KeyDef("Ent", 0x1C, 1.5f),
     )
 
     // ---- Fn レイヤー（通常の行構成に合わせたキー数で副ラベルガイド対応）----
