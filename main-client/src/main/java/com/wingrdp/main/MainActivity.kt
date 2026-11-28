@@ -55,11 +55,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         server = InputServer(listener = this)
         server.start()
 
-        // デバッグ用: files/conn.json があれば自動接続（adb push + run-as で配置する）
-        tryDebugAutoConnect()
+        // 起動時: files/conn.json があればフォームに自動入力（接続は手動）
+        tryLoadConnectionConfig()
     }
 
-    private fun tryDebugAutoConnect() {
+    private fun tryLoadConnectionConfig() {
         try {
             val f = java.io.File(filesDir, "conn.json")
             if (!f.exists()) return
@@ -68,13 +68,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             val user = o.optString("user")
             val pass = o.optString("password")
             if (host.isEmpty() || user.isEmpty()) return
-            appendLog("conn.json を読み込み自動接続します")
+            appendLog("conn.json から接続情報をフォームに設定しました")
             hostInput.setText(host)
             userInput.setText(user)
             passInput.setText(pass)
-            beginConnect(host, user, pass)
         } catch (e: Exception) {
-            Log.e("WingRDP", "auto connect: ${e.message}")
+            Log.e("WingRDP", "conn.json: ${e.message}")
         }
     }
 
@@ -110,6 +109,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             setHint(hint)
             textSize = 14f
             setSingleLine(true)
+            setTextColor(Color.parseColor("#ECEFF4"))
+            setHintTextColor(Color.parseColor("#7B8894"))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(
+                Color.parseColor("#7B8894")
+            )
             if (isPassword) {
                 transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
             }
@@ -273,6 +277,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             "btn" -> {
                 val btn = if (o.optString("btn") == "right") 2 else 1
                 s.sendButton(btn, o.optBoolean("down"))
+            }
+            "tapmod" -> {
+                // 修飾キーの単発発砲（Win 2 回押し = Win 単発）
+                val sc = o.optInt("sc")
+                val ext = o.optInt("e") == 1
+                s.sendKey(sc, true, ext)
+                s.sendKey(sc, false, ext)
             }
             "scroll" -> s.sendWheel(o.optInt("dx"), o.optInt("dy"))
         }

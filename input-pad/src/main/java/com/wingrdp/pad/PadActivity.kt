@@ -104,6 +104,10 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         client.send(EventJson.key(scancode, false, Mods(), ext))
     }
 
+    override fun onModTap(scancode: Int, ext: Boolean) {
+        client.send(EventJson.tapMod(scancode, ext))
+    }
+
     // ---- TouchPadView.Listener ----
 
     override fun onMove(dx: Int, dy: Int) {

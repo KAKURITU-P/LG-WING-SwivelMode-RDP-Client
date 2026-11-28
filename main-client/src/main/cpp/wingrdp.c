@@ -292,6 +292,13 @@ static void drain_queue(WingContext* c)
 
 static void destroy_session(WingContext* c, JNIEnv* env)
 {
+    /* 先に g_session を NULL 化して UI スレッドからの入力経路を遮断。
+     * free(c) はしない: context の解放は freerdp_context_free が行う。 */
+    pthread_mutex_lock(&g_session_lock);
+    if (g_session == c)
+        g_session = NULL;
+    pthread_mutex_unlock(&g_session_lock);
+
     if (c->window) {
         ANativeWindow_release(c->window);
         c->window = NULL;
@@ -301,11 +308,6 @@ static void destroy_session(WingContext* c, JNIEnv* env)
         c->callback = NULL;
     }
     pthread_mutex_destroy(&c->qlock);
-    free(c);
-    pthread_mutex_lock(&g_session_lock);
-    if (g_session == c)
-        g_session = NULL;
-    pthread_mutex_unlock(&g_session_lock);
 }
 
 static void* session_thread(void* arg)
@@ -340,10 +342,10 @@ static void* session_thread(void* arg)
 
     notify_disconnected(c, reason);
 
+    destroy_session(c, env);
     freerdp_context_free(instance);
     freerdp_free(instance);
     c->alive = 0;
-    destroy_session(c, env);
     if (attached)
         (*c->vm)->DetachCurrentThread(c->vm);
     return NULL;
@@ -474,19 +476,18 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
     pthread_t tid;
     if (pthread_create(&tid, NULL, session_thread, c) != 0) {
         LOGE("pthread_create failed");
+        destroy_session(c, env);
         freerdp_context_free(instance);
         freerdp_free(instance);
-        c->alive = 0;
-        destroy_session(c, env);
         return -2;
     }
     pthread_detach(tid);
     return 0;
 
 fail:
+    destroy_session(c, env);
     freerdp_context_free(instance);
     freerdp_free(instance);
-    destroy_session(c, env);
     return -1;
 }
 
@@ -504,17 +505,18 @@ JNIEXPORT void JNICALL
 Java_com_wingrdp_main_FreerdpSession_nativeKey(JNIEnv* env, jobject thiz, jint scancode,
                                                jboolean down, jboolean ext)
 {
+    /* lock 保持のまま push（セッション解放と競合した UAF を回避） */
     pthread_mutex_lock(&g_session_lock);
     WingContext* c = g_session;
+    if (c && c->running) {
+        InputMsg m;
+        m.type = MSG_KEY;
+        m.flags = (UINT8)((down ? 1 : 0) | (ext ? 2 : 0));
+        m.a = (UINT16)scancode;
+        m.b = 0;
+        queue_push(c, &m);
+    }
     pthread_mutex_unlock(&g_session_lock);
-    if (!c || !c->running)
-        return;
-    InputMsg m;
-    m.type = MSG_KEY;
-    m.flags = (UINT8)((down ? 1 : 0) | (ext ? 2 : 0));
-    m.a = (UINT16)scancode;
-    m.b = 0;
-    queue_push(c, &m);
 }
 
 JNIEXPORT void JNICALL
@@ -522,15 +524,15 @@ Java_com_wingrdp_main_FreerdpSession_nativeMouseMove(JNIEnv* env, jobject thiz, 
 {
     pthread_mutex_lock(&g_session_lock);
     WingContext* c = g_session;
+    if (c && c->running) {
+        InputMsg m;
+        m.type = MSG_MOVE;
+        m.flags = 0;
+        m.a = (UINT16)(x & 0xFFFF);
+        m.b = (UINT16)(y & 0xFFFF);
+        queue_push(c, &m);
+    }
     pthread_mutex_unlock(&g_session_lock);
-    if (!c || !c->running)
-        return;
-    InputMsg m;
-    m.type = MSG_MOVE;
-    m.flags = 0;
-    m.a = (UINT16)(x & 0xFFFF);
-    m.b = (UINT16)(y & 0xFFFF);
-    queue_push(c, &m);
 }
 
 JNIEXPORT void JNICALL
@@ -538,15 +540,15 @@ Java_com_wingrdp_main_FreerdpSession_nativeWheel(JNIEnv* env, jobject thiz, jint
 {
     pthread_mutex_lock(&g_session_lock);
     WingContext* c = g_session;
+    if (c && c->running) {
+        InputMsg m;
+        m.type = MSG_WHEEL;
+        m.flags = 0;
+        m.a = (UINT16)(dx & 0xFFFF);
+        m.b = (UINT16)(dy & 0xFFFF);
+        queue_push(c, &m);
+    }
     pthread_mutex_unlock(&g_session_lock);
-    if (!c || !c->running)
-        return;
-    InputMsg m;
-    m.type = MSG_WHEEL;
-    m.flags = 0;
-    m.a = (UINT16)(dx & 0xFFFF);
-    m.b = (UINT16)(dy & 0xFFFF);
-    queue_push(c, &m);
 }
 
 JNIEXPORT void JNICALL
@@ -555,13 +557,13 @@ Java_com_wingrdp_main_FreerdpSession_nativeButton(JNIEnv* env, jobject thiz, jin
 {
     pthread_mutex_lock(&g_session_lock);
     WingContext* c = g_session;
+    if (c && c->running) {
+        InputMsg m;
+        m.type = MSG_BTN;
+        m.flags = (UINT8)(down ? 1 : 0);
+        m.a = (UINT16)btn;
+        m.b = 0;
+        queue_push(c, &m);
+    }
     pthread_mutex_unlock(&g_session_lock);
-    if (!c || !c->running)
-        return;
-    InputMsg m;
-    m.type = MSG_BTN;
-    m.flags = (UINT8)(down ? 1 : 0);
-    m.a = (UINT16)btn;
-    m.b = 0;
-    queue_push(c, &m);
 }

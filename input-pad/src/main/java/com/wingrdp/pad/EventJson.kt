@@ -26,6 +26,10 @@ object EventJson {
     fun button(btn: String, down: Boolean): String =
         """{"t":"btn","btn":"$btn","down":$down}"""
 
+    /** 修飾キーの単発発砲（down+up を送る） */
+    fun tapMod(sc: Int, ext: Boolean): String =
+        """{"t":"tapmod","sc":$sc,"e":${if (ext) 1 else 0}}"""
+
     fun scroll(dx: Int, dy: Int): String =
         """{"t":"scroll","dx":$dx,"dy":$dy}"""
 }

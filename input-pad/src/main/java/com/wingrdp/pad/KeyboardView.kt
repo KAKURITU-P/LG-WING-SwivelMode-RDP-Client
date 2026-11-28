@@ -27,6 +27,8 @@ class KeyboardView @JvmOverloads constructor(
 
     interface Listener {
         fun onKey(scancode: Int, mods: Mods, ext: Boolean)
+        /** 修飾キーのトグル解除（2 回押し）時に単発発砲するための通知 */
+        fun onModTap(scancode: Int, ext: Boolean)
     }
 
     var listener: Listener? = null
@@ -171,12 +173,16 @@ class KeyboardView @JvmOverloads constructor(
                 fnMode = !fnMode
             }
             key.isModifier -> {
+                val wasOn = modifierOn(key)
                 when (key.scancode) {
                     0x1D -> mods.ctrl = !mods.ctrl
                     0x2A -> mods.shift = !mods.shift
                     0x38 -> mods.alt = !mods.alt
                     0x5B -> mods.win = !mods.win
                 }
+                // 2 回押し（ON → OFF）で修飾キーを単発発砲（Win 2 回 = Win 単発）
+                if (wasOn)
+                    listener?.onModTap(key.scancode, key.scancode in KeyLayout.EXT_KEYS)
             }
             key.scancode >= 0 -> {
                 val ext = key.scancode in KeyLayout.EXT_KEYS
