@@ -61,8 +61,9 @@ class InputServer(
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // クライアント切断は正常系。ループは続行して次の接続を待つ
+            android.util.Log.e("WingRDP", "handle error: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             listener.onClientDisconnected()
         }

@@ -21,12 +21,16 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        android.util.Log.d("WingPad", "PadActivity onCreate displayId=${display?.displayId}")
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enterImmersive()
         buildUi()
 
         client = PadClient { state ->
-            runOnUiThread { statusView.text = "[$displayIdLabel] $state" }
+            runOnUiThread {
+                statusView.text = "[$displayIdLabel] $state"
+                android.util.Log.d("WingPad", "state=$state")
+            }
         }
         client.start()
     }
@@ -40,19 +44,24 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
     }
 
     private fun enterImmersive() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-            window.insetsController?.let { c ->
-                c.hide(WindowInsets.Type.systemBars())
-                c.systemBarsBehavior =
-                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(false)
+                window.insetsController?.let { c ->
+                    c.hide(WindowInsets.Type.systemBars())
+                    c.systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility =
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             }
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        } catch (e: Exception) {
+            // セカンド画面では system bar の非表示が未対応の場合がある
+            android.util.Log.w("WingPad", "immersive unavailable: ${e.message}")
         }
     }
 

@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
     private fun appendLog(line: String) {
         val time = DateFormat.getTimeFormat(this).format(Date())
         logView.append("[$time] $line\n")
+        android.util.Log.d(TAG, line)
     }
 
     // ---- InputServer.Listener ----
@@ -95,6 +96,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
     override fun onError(message: String) = runOnUiThread {
         statusView.text = "サーバーエラー: $message"
         statusView.setTextColor(Color.parseColor("#E37F7F"))
+    }
+
+    companion object {
+        private const val TAG = "WingRDP"
     }
 
     private fun formatEvent(json: String): String {
