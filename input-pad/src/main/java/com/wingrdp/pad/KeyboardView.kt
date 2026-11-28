@@ -83,7 +83,7 @@ class KeyboardView @JvmOverloads constructor(
                 val key = defs[c]
                 val kw = key.weight / totalWeight * w
                 val isPressed = r == pressedRow && c == pressedCol
-                rect.set(x + 2, top + 2, x + kw - 2, top + rowH - 2)
+                rect.set(x + 1, top + 1, x + kw - 1, top + rowH - 1)
 
                 val paint = when {
                     key.isFnToggle && fnMode -> fnOnPaint
@@ -92,8 +92,8 @@ class KeyboardView @JvmOverloads constructor(
                     key.isModifier -> modifierPaint
                     else -> keyPaint
                 }
-                canvas.drawRoundRect(rect, 8f, 8f, paint)
-                canvas.drawRoundRect(rect, 8f, 8f, strokePaint)
+                canvas.drawRoundRect(rect, 6f, 6f, paint)
+                canvas.drawRoundRect(rect, 6f, 6f, strokePaint)
 
                 val cx = x + kw / 2
                 val cy = top + rowH / 2 - (labelPaint.descent() + labelPaint.ascent()) / 2
@@ -210,8 +210,9 @@ class KeyboardView @JvmOverloads constructor(
             key.scancode >= 0 -> {
                 val ext = key.scancode in KeyLayout.EXT_KEYS
                 listener?.onKey(key.scancode, mods, ext)
-                // sticky 修飾は通常キー 1 回の押下で解除
-                mods.clear()
+                // スマホ IME 風: 通常キーを打った後は Shift だけ自動解除
+                // （Ctrl/Alt/Win はロック保持して Ctrl+C 等の連続入力を可能にする）
+                mods.shift = false
             }
         }
         invalidate()

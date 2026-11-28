@@ -115,6 +115,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             textSize = 20f
             setTextColor(Color.WHITE)
             setPadding(48, 40, 48, 16)
+            // タップでログ表示をトグル（通常は非表示）
+            setOnClickListener {
+                logScroll.visibility =
+                    if (logScroll.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
         }
         titleView = title
 
@@ -270,6 +275,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         root.addView(frame, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
+        // ログは通常非表示（titleView タップでトグル）
+        logScroll.visibility = View.GONE
         root.addView(logScroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
