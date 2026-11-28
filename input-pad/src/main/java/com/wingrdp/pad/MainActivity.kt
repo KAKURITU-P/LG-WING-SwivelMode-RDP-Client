@@ -23,6 +23,20 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 誤爆対策: メイン画面で起動された場合、セカンド画面に自分を再起動して
+        // メイン画面側のインスタンスは即座に閉じる
+        if (display?.displayId == Display.DEFAULT_DISPLAY && secondaryDisplay() != null) {
+            val opts = ActivityOptions.makeBasic()
+                .setLaunchDisplayId(secondaryDisplay()!!.displayId)
+            // NEW_TASK で独立タスクとして再起動（呼び出し元タスクを連れて行かない）
+            val restart = Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(restart, opts.toBundle())
+            finish()
+            return
+        }
+
         buildUi()
         refreshDisplayInfo()
     }

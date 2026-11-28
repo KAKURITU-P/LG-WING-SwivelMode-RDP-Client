@@ -1,5 +1,6 @@
 package com.wingrdp.main
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -51,6 +52,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
             setPadding(48, 0, 48, 24)
         }
 
+        val padButton = android.widget.Button(this).apply {
+            text = "WingPad をサブ画面に起動"
+            textSize = 15f
+            setOnClickListener { launchPadOnSecondary() }
+        }
+
         logView = TextView(this).apply {
             textSize = 13f
             typeface = Typeface.MONOSPACE
@@ -63,10 +70,35 @@ class MainActivity : AppCompatActivity(), InputServer.Listener {
 
         root.addView(title)
         root.addView(statusView)
+        root.addView(padButton)
         root.addView(scroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT, 1f
         ))
         setContentView(root)
+    }
+
+    /**
+     * WingPad（別アプリ）のランチャー Activity をセカンド画面に直接起動する。
+     * WingPad 側は誤ってメイン画面で起動しても自己再配置するため保険が二重。
+     */
+    private fun launchPadOnSecondary() {
+        val dm = getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+        val secondary = dm.displays.firstOrNull { it.displayId != android.view.Display.DEFAULT_DISPLAY }
+            ?: run {
+                appendLog("セカンド画面が見つかりません（回転モードを確認）")
+                return
+            }
+        val intent = Intent(android.content.Intent.ACTION_MAIN).apply {
+            addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            // NEW_TASK 必須: 付けないと WingRDP のタスクに積まれ、
+            // タスクごとセカンド画面へ移動してメイン画面の WingRDP が消える
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            setClassName("com.wingrdp.pad", "com.wingrdp.pad.MainActivity")
+        }
+        val opts = android.app.ActivityOptions.makeBasic()
+            .setLaunchDisplayId(secondary.displayId)
+        startActivity(intent, opts.toBundle())
+        appendLog("WingPad を Display ${secondary.displayId} に起動")
     }
 
     private fun appendLog(line: String) {
