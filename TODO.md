@@ -10,9 +10,8 @@
 - **LG Wing 以外の端末は動作想定外**（Display 4 = 1080x1240 固定前提）
 - **WingRDP (input) はセカンドスクリーンに表示されていないと動作しない**
   （メイン画面に表示されると入力が RDP に届かない。誤配置時は自動で再配置される）
-- リリース済み: [v1.0.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.0)
-  （日本語/英語UI、端末言語に追従。APK 2つ添付）
-- 次回: v1.0.1（手動更新確認、READMEを利用者向け操作マニュアル化）
+- リリース済み: [v1.0.1](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.1)
+  （手動更新確認、日英操作マニュアル、APK 2つ添付）
 
 ## 環境
 
@@ -52,6 +51,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - Dispに手動更新確認（最新安定版を確認し、公式GitHubリリースページを開く）
 - READMEを日英の利用者向け操作マニュアル化、ビルド手順を `BUILDING.md` に分離
 - v1.0.0 リリース
+- v1.0.1 リリース（更新確認、操作マニュアル、APK 2つ添付）
 - スイベル案内画像、Fn トグル UI 崩れ修正、切断時クラッシュ修正
 - LICENSE（Apache 2.0）、README（クロスビルド手順込み）、リリース v0.1.0
 
@@ -66,7 +66,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] `=` キー（記号レイヤーの `-` を置き換え、Unicode 入力イベントで送信）
 - [ ] I ビーム切替（POINTER_CACHED 再表示が環境によって効かないことがある）
 - [x] リリース用 release ビルド設定（FreeRDP install prefix を Gradle property 化）
-- [ ] v1.0.1 Release 作成、APK 2つを添付
+- [x] v1.0.1 Release 作成、APK 2つを添付
 
 ## 開発中のハマりどころ（再発注意）
 
@@ -116,8 +116,9 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 
 ## 参照
 
-- `README.md` — ビルド手順詳細（OpenSSL/FreeRDP クロスビルドのハマりどころ込み）
+- `README.md` / `README.en.md` — 利用者向け操作マニュアル（日英）
+- `BUILDING.md` — 開発・ビルド手順
 - `LICENSE` — Apache License 2.0
 - README: `README.md`（日本語）、`README.en.md`（英語）
-- リリース: [v1.0.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.0)
+- リリース: [v1.0.1](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.1)
 - バックアップリポジトリ: https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client（remote 名 `backup`）
