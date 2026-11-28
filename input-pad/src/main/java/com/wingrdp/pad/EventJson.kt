@@ -1,0 +1,31 @@
+package com.wingrdp.pad
+
+/**
+ * メインアプリ (WingRDP) へ送る入力イベントの JSON シリアライザ。
+ * プロトコル: 1 イベント 1 行の JSON。
+ */
+object EventJson {
+
+    fun hello(): String = """{"t":"hello","app":"wingpad","v":1}"""
+
+    fun key(sc: Int, down: Boolean, mods: Mods, ext: Boolean): String {
+        val c = if (mods.ctrl) 1 else 0
+        val s = if (mods.shift) 1 else 0
+        val a = if (mods.alt) 1 else 0
+        val w = if (mods.win) 1 else 0
+        val e = if (ext) 1 else 0
+        return """{"t":"key","sc":$sc,"down":$down,"c":$c,"s":$s,"a":$a,"w":$w,"e":$e}"""
+    }
+
+    fun mouse(dx: Int, dy: Int): String =
+        """{"t":"mouse","dx":$dx,"dy":$dy}"""
+
+    fun tap(btn: String): String =
+        """{"t":"tap","btn":"$btn"}"""
+
+    fun button(btn: String, down: Boolean): String =
+        """{"t":"btn","btn":"$btn","down":$down}"""
+
+    fun scroll(dx: Int, dy: Int): String =
+        """{"t":"scroll","dx":$dx,"dy":$dy}"""
+}

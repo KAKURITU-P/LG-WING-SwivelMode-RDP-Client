@@ -1,0 +1,223 @@
+package com.wingrdp.pad
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+
+/**
+ * 自前描画の JIS キーボード。
+ * - 修飾キー (Ctrl/Shift/Alt/Win) は sticky トグル: タップで固定、通常キー押下で解除
+ * - Fn トグルでファンクション/編集キー レイヤーに切替
+ * - 押しっぱなしでキーリピート
+ * - 指を滑らせて隣キーへ移動可能
+ */
+class KeyboardView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : View(context, attrs) {
+
+    interface Listener {
+        fun onKey(scancode: Int, mods: Mods, ext: Boolean)
+    }
+
+    var listener: Listener? = null
+
+    private val mods = Mods()
+    private var fnMode = false
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var pressedRow = -1
+    private var pressedCol = -1
+    private var repeatRunnable: Runnable? = null
+
+    // ---- 描画 ----
+    private val bgPaint = Paint().apply { color = Color.parseColor("#20242B") }
+    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2E3440") }
+    private val keyPressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#4C566A") }
+    private val modifierPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#3B4252") }
+    private val modifierOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#5E81AC") }
+    private val fnOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#B48EAD") }
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#434C5E")
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#ECEFF4")
+        textSize = 32f
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.DEFAULT
+    }
+    private val rect = RectF()
+
+    private val rows get() = KeyLayout.rows(fnMode)
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+        val rowCount = rows.size
+        val rowH = height.toFloat() / rowCount
+        val w = width.toFloat()
+
+        for (r in 0 until rowCount) {
+            val defs = rows[r]
+            val totalWeight = defs.sumOf { it.weight.toDouble() }.toFloat()
+            var x = 0f
+            val top = r * rowH
+            for (c in defs.indices) {
+                val key = defs[c]
+                val kw = key.weight / totalWeight * w
+                val isPressed = r == pressedRow && c == pressedCol
+                rect.set(x + 2, top + 2, x + kw - 2, top + rowH - 2)
+
+                val paint = when {
+                    key.isFnToggle && fnMode -> fnOnPaint
+                    key.isModifier && modifierOn(key) -> modifierOnPaint
+                    isPressed -> keyPressedPaint
+                    key.isModifier -> modifierPaint
+                    else -> keyPaint
+                }
+                canvas.drawRoundRect(rect, 8f, 8f, paint)
+                canvas.drawRoundRect(rect, 8f, 8f, strokePaint)
+
+                val cx = x + kw / 2
+                val cy = top + rowH / 2 - (labelPaint.descent() + labelPaint.ascent()) / 2
+                canvas.drawText(key.label, cx, cy, labelPaint)
+                x += kw
+            }
+        }
+    }
+
+    private fun modifierOn(key: KeyDef): Boolean = when (key.scancode) {
+        0x1D -> mods.ctrl
+        0x2A -> mods.shift
+        0x38 -> mods.alt
+        0x5B -> mods.win
+        else -> false
+    }
+
+    private fun keyAt(x: Float, y: Float): Pair<Int, Int> {
+        val rowH = height.toFloat() / rows.size
+        val r = (y / rowH).toInt().coerceIn(0, rows.size - 1)
+        val defs = rows[r]
+        val totalWeight = defs.sumOf { it.weight.toDouble() }.toFloat()
+        var acc = 0f
+        for (i in defs.indices) {
+            acc += defs[i].weight / totalWeight * width
+            if (x <= acc) return r to i
+        }
+        return r to defs.lastIndex
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val idx = if (event.actionMasked == MotionEvent.ACTION_DOWN) 0 else event.actionIndex
+                setPressed(keyAt(event.getX(idx), event.getY(idx)))
+                cancelRepeat()
+                val key = currentKey() ?: return true
+                if (key.scancode >= 0 && !key.isModifier && !key.isFnToggle) {
+                    scheduleRepeat()
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val p = keyAt(event.x, event.y)
+                if (p.first != pressedRow || p.second != pressedCol) {
+                    setPressed(p)
+                    cancelRepeat()
+                    val key = currentKey()
+                    if (key != null && key.scancode >= 0 && !key.isModifier && !key.isFnToggle) {
+                        scheduleRepeat()
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val key = currentKey()
+                cancelRepeat()
+                pressedRow = -1
+                pressedCol = -1
+                if (event.actionMasked == MotionEvent.ACTION_UP && key != null) {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onKeyReleased(key)
+                }
+                invalidate()
+            }
+        }
+        return true
+    }
+
+    private fun setPressed(p: Pair<Int, Int>) {
+        pressedRow = p.first
+        pressedCol = p.second
+        invalidate()
+    }
+
+    private fun currentKey(): KeyDef? {
+        if (pressedRow < 0) return null
+        return rows[pressedRow].getOrNull(pressedCol)
+    }
+
+    private fun onKeyReleased(key: KeyDef) {
+        when {
+            key.isFnToggle -> {
+                fnMode = !fnMode
+            }
+            key.isModifier -> {
+                when (key.scancode) {
+                    0x1D -> mods.ctrl = !mods.ctrl
+                    0x2A -> mods.shift = !mods.shift
+                    0x38 -> mods.alt = !mods.alt
+                    0x5B -> mods.win = !mods.win
+                }
+            }
+            key.scancode >= 0 -> {
+                val ext = key.scancode in KeyLayout.EXT_KEYS
+                listener?.onKey(key.scancode, mods, ext)
+                // sticky 修飾は通常キー 1 回の押下で解除
+                mods.clear()
+            }
+        }
+        invalidate()
+    }
+
+    // ---- キーリピート ----
+
+    private fun scheduleRepeat() {
+        val key = currentKey() ?: return
+        val sc = key.scancode
+        val r = object : Runnable {
+            override fun run() {
+                val cur = currentKey()
+                if (cur != null && cur.scancode == sc && pressedRow >= 0) {
+                    listener?.onKey(sc, mods, sc in KeyLayout.EXT_KEYS)
+                    handler.postDelayed(this, REPEAT_INTERVAL)
+                }
+            }
+        }
+        handler.postDelayed(r, REPEAT_DELAY)
+        repeatRunnable = r
+    }
+
+    private fun cancelRepeat() {
+        repeatRunnable?.let { handler.removeCallbacks(it) }
+        repeatRunnable = null
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelRepeat()
+        super.onDetachedFromWindow()
+    }
+
+    companion object {
+        private const val REPEAT_DELAY = 400L
+        private const val REPEAT_INTERVAL = 50L
+    }
+}

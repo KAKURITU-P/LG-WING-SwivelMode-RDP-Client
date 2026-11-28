@@ -1,0 +1,115 @@
+package com.wingrdp.pad
+
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+
+/**
+ * セカンド画面に表示される入力パッド本体。
+ * 上半分: キーボード / 下半分: タッチパッド。
+ */
+class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Listener {
+
+    private lateinit var statusView: TextView
+    private lateinit var client: PadClient
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enterImmersive()
+        buildUi()
+
+        client = PadClient { state ->
+            runOnUiThread { statusView.text = "[$displayIdLabel] $state" }
+        }
+        client.start()
+    }
+
+    private val displayIdLabel: String
+        get() = "Disp ${display?.displayId ?: "?"}"
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersive()
+    }
+
+    private fun enterImmersive() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let { c ->
+                c.hide(WindowInsets.Type.systemBars())
+                c.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        }
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#20242B"))
+        }
+
+        statusView = TextView(this).apply {
+            text = "[$displayIdLabel] 起動中…"
+            textSize = 11f
+            setTextColor(Color.parseColor("#7FE3A0"))
+            setPadding(16, 8, 16, 8)
+        }
+
+        val keyboard = KeyboardView(this).apply { listener = this@PadActivity }
+        val touchpad = TouchPadView(this).apply { listener = this@PadActivity }
+
+        root.addView(statusView)
+        // 下画面 1080x1240: キーボード 6 割 / パッド 4 割
+        root.addView(keyboard, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.5f
+        ))
+        root.addView(touchpad, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f
+        ))
+        setContentView(root)
+    }
+
+    override fun onDestroy() {
+        client.stop()
+        super.onDestroy()
+    }
+
+    // ---- KeyboardView.Listener ----
+
+    override fun onKey(scancode: Int, mods: Mods, ext: Boolean) {
+        client.send(EventJson.key(scancode, true, mods, ext))
+        client.send(EventJson.key(scancode, false, Mods(), ext))
+    }
+
+    // ---- TouchPadView.Listener ----
+
+    override fun onMove(dx: Int, dy: Int) {
+        client.send(EventJson.mouse(dx, dy))
+    }
+
+    override fun onTap(btn: String) {
+        client.send(EventJson.tap(btn))
+    }
+
+    override fun onButton(btn: String, down: Boolean) {
+        client.send(EventJson.button(btn, down))
+    }
+
+    override fun onScroll(dx: Int, dy: Int) {
+        client.send(EventJson.scroll(dx, dy))
+    }
+}

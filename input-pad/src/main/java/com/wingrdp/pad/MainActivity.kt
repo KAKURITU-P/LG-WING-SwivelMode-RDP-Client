@@ -1,0 +1,104 @@
+package com.wingrdp.pad
+
+import android.app.ActivityOptions
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.hardware.display.DisplayManager
+import android.os.Bundle
+import android.view.Display
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+
+/**
+ * ランチャー Activity（メイン画面に表示）。
+ * セカンド画面 (LG Wing の下液晶) を検出し、PadActivity をその画面に起動する。
+ */
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var infoView: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildUi()
+        refreshDisplayInfo()
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#20242B"))
+            setPadding(64, 64, 64, 64)
+        }
+
+        val title = TextView(this).apply {
+            text = "WingPad"
+            textSize = 28f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+
+        infoView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.parseColor("#C9D4DC"))
+            gravity = Gravity.CENTER
+            setPadding(0, 32, 0, 32)
+        }
+
+        val launchButton = Button(this).apply {
+            text = "セカンド画面にパッドを起動"
+            setOnClickListener { launchPad() }
+        }
+
+        val hint = TextView(this).apply {
+            text = "先に WingRDP（メインアプリ）を起動しておくと即接続します。\nLG Wing 回転モードの下液晶にキーボード＋トラックパッドを表示します。"
+            textSize = 12f
+            setTextColor(Color.parseColor("#7B8894"))
+            gravity = Gravity.CENTER
+            setPadding(0, 32, 0, 0)
+        }
+
+        root.addView(title)
+        root.addView(infoView)
+        root.addView(launchButton)
+        root.addView(hint)
+        setContentView(root)
+    }
+
+    private fun refreshDisplayInfo() {
+        val dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val displays = dm.displays
+        val secondary = secondaryDisplay()
+        val sb = StringBuilder()
+        sb.appendLine("検出されたディスプレイ: ${displays.size}")
+        for (d in displays) {
+            val mark = if (d.displayId == Display.DEFAULT_DISPLAY) "（メイン）" else "（セカンド）"
+            sb.appendLine("  Display ${d.displayId}: ${d.mode.physicalWidth}x${d.mode.physicalHeight} $mark")
+        }
+        if (secondary == null) {
+            sb.appendLine()
+            sb.appendLine("セカンド画面が見つかりません。回転モードの状態を確認してください。")
+        }
+        infoView.text = sb.toString()
+    }
+
+    private fun secondaryDisplay(): Display? {
+        val dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        return dm.displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
+    }
+
+    private fun launchPad() {
+        val secondary = secondaryDisplay()
+        if (secondary == null) {
+            refreshDisplayInfo()
+            return
+        }
+        val intent = Intent(this, PadActivity::class.java)
+        val options = ActivityOptions.makeBasic().setLaunchDisplayId(secondary.displayId)
+        startActivity(intent, options.toBundle())
+    }
+}
