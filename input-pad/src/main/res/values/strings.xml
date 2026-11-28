@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">WingRDP (Input)</string>
+    <string name="launcher_title">WingPad</string>
+    <string name="launch_pad">Open pad on secondary display</string>
+    <string name="launcher_hint">Start WingRDP (Display) first to connect automatically.\nShows a keyboard and trackpad on the LG Wing secondary display.</string>
+    <string name="display_count">Displays found: %1$d</string>
+    <string name="display_main">(main)</string>
+    <string name="display_secondary">(secondary)</string>
+    <string name="display_info_line">  Display %1$d: %2$d × %3$d %4$s</string>
+    <string name="display_missing">No secondary display found. Check swivel mode.</string>
+    <string name="status_starting">[%1$s] Starting…</string>
+    <string name="status_display_state">[%1$s] %2$s</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_retrying">Disconnected — retrying in 2 seconds</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="disconnect_sent">[%1$s] Disconnect requested</string>
+    <string name="haptics_on">Haptics ON</string>
+    <string name="haptics_off">Haptics OFF</string>
+    <string name="display_touch_on">Display touch ON</string>
+    <string name="display_touch_off">Display touch OFF</string>
+</resources>

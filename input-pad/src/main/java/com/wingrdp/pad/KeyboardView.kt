@@ -130,14 +130,18 @@ class KeyboardView @JvmOverloads constructor(
                     }
                 }
                 // ラベルがキー幅を超える場合のみ縮小（下限あり、サイズの統一感を保つ）
+                val keyLabel = if (
+                    key.scancode == 0x29 &&
+                    context.resources.configuration.locales[0].language != "ja"
+                ) "JPN" else key.label
                 labelPaint.textSize = LABEL_BASE_SIZE
-                val tw = labelPaint.measureText(key.label)
+                val tw = labelPaint.measureText(keyLabel)
                 val maxW = kw - 10f
                 if (maxW > 0 && tw > maxW) {
                     val shrunk = LABEL_BASE_SIZE * maxW / tw
                     labelPaint.textSize = if (shrunk < LABEL_MIN_SIZE) LABEL_MIN_SIZE else shrunk
                 }
-                canvas.drawText(key.label, cx, cy, labelPaint)
+                canvas.drawText(keyLabel, cx, cy, labelPaint)
                 x += kw
             }
         }

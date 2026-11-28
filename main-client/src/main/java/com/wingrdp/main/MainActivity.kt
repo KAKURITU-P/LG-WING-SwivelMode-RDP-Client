@@ -3,6 +3,7 @@ package com.wingrdp.main
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Build
 import android.text.format.DateFormat
@@ -93,7 +94,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             val user = o.optString("user")
             val pass = o.optString("password")
             if (host.isEmpty() || user.isEmpty()) return
-            appendLog("conn.json から接続情報をフォームに設定しました")
+            appendLog(getString(R.string.log_conn_loaded))
             hostInput.setText(host)
             userInput.setText(user)
             passInput.setText(pass)
@@ -153,7 +154,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
 
         val title = TextView(this).apply {
-            text = "WingRDP (display)"
+            text = getString(R.string.app_name)
             textSize = 20f
             setTextColor(Color.WHITE)
             setPadding(48, 40, 48, 16)
@@ -166,15 +167,15 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         titleView = title
 
         statusView = TextView(this).apply {
-            text = "起動中…"
+            text = getString(R.string.status_starting)
             textSize = 14f
             setTextColor(Color.parseColor("#7FE3A0"))
             setPadding(48, 0, 48, 16)
         }
 
         // ---- 接続フォーム ----
-        fun editText(hint: String, isPassword: Boolean = false) = EditText(this).apply {
-            setHint(hint)
+        fun editText(hintRes: Int, isPassword: Boolean = false) = EditText(this).apply {
+            setHint(hintRes)
             textSize = 14f
             setSingleLine(true)
             setTextColor(Color.parseColor("#ECEFF4"))
@@ -187,20 +188,22 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             }
         }
 
-        hostInput = editText("ホスト (例: 192.168.10.20)")
-        userInput = editText("ユーザー名")
-        passInput = editText("パスワード", isPassword = true)
+        hostInput = editText(R.string.hint_host)
+        userInput = editText(R.string.hint_username)
+        passInput = editText(R.string.hint_password, isPassword = true)
 
-        profileNameInput = editText("プロファイル名（空ならホスト名）")
+        profileNameInput = editText(R.string.hint_profile_name)
 
         profileSpinner = android.widget.Spinner(this).apply {
-            adapter = android.widget.ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_item,
-                mutableListOf<String>()
-            ).also {
-                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.parseColor("#202B36"))
+                setStroke(dp(1), Color.parseColor("#6686A3"))
+                cornerRadius = dp(10).toFloat()
             }
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            minimumHeight = dp(48)
+            adapter = createProfileAdapter(listOf(getString(R.string.profile_empty)))
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(
                     parent: android.widget.AdapterView<*>?,
@@ -208,8 +211,9 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                     position: Int,
                     id: Long,
                 ) {
-                    if (position in profiles.indices)
-                        applyProfile(profiles[position])
+                    val profileIndex = position - 1
+                    if (profileIndex in profiles.indices)
+                        applyProfile(profiles[profileIndex])
                 }
 
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
@@ -217,26 +221,26 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
 
         val saveProfileButton = Button(this).apply {
-            text = "接続先を保存"
+            text = getString(R.string.profile_save)
             textSize = 14f
             setOnClickListener { saveProfile() }
         }
 
         val deleteProfileButton = Button(this).apply {
-            text = "選択中を削除"
+            text = getString(R.string.profile_delete)
             textSize = 14f
             setOnClickListener { deleteProfile() }
         }
 
         val connectButton = Button(this).apply {
-            text = "接続"
+            text = getString(R.string.connect)
             textSize = 15f
             setOnClickListener {
                 val h = hostInput.text.toString().trim()
                 val u = userInput.text.toString().trim()
                 val p = passInput.text.toString()
                 if (h.isEmpty() || u.isEmpty()) {
-                    appendLog("ホストとユーザー名を入力してください")
+                    appendLog(getString(R.string.error_host_user_required))
                     return@setOnClickListener
                 }
                 beginConnect(h, u, p)
@@ -244,15 +248,40 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
 
         val padButton = Button(this).apply {
-            text = "WingPad をサブ画面に起動"
+            text = getString(R.string.launch_pad)
             textSize = 14f
             setOnClickListener { launchPadOnSecondary() }
+        }
+
+        val profileSelector = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.parseColor("#18212A"))
+                setStroke(dp(1), Color.parseColor("#35495A"))
+                cornerRadius = dp(14).toFloat()
+            }
+            setPadding(dp(16), dp(12), dp(16), dp(14))
+
+            addView(TextView(this@MainActivity).apply {
+                text = getString(R.string.profile_heading)
+                textSize = 16f
+                setTextColor(Color.parseColor("#B8D8FF"))
+                setTypeface(typeface, Typeface.BOLD)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = getString(R.string.profile_subtitle)
+                textSize = 12f
+                setTextColor(Color.parseColor("#AAB7C4"))
+                setPadding(0, dp(2), 0, dp(4))
+            })
+            addView(profileSpinner)
         }
 
         formPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 8, 32, 8)
-            addView(profileSpinner)
+            addView(profileSelector)
             addView(profileNameInput)
             addView(hostInput)
             addView(userInput)
@@ -333,14 +362,51 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     private fun refreshSpinner() {
-        val names = profiles.map { it.name }
-        val adapter = android.widget.ArrayAdapter(
-            this, android.R.layout.simple_spinner_item, names
-        ).also {
-            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val entries = if (profiles.isEmpty()) {
+            listOf(getString(R.string.profile_empty))
+        } else {
+            listOf(getString(R.string.profile_choose)) + profiles.map { it.name }
         }
-        profileSpinner.adapter = adapter
+        profileSpinner.adapter = createProfileAdapter(entries)
     }
+
+    private fun createProfileAdapter(entries: List<String>) =
+        object : android.widget.ArrayAdapter<String>(
+            this,
+            android.R.layout.simple_spinner_item,
+            entries,
+        ) {
+            init {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+
+            override fun getView(
+                position: Int,
+                convertView: View?,
+                parent: android.view.ViewGroup,
+            ): View {
+                return (super.getView(position, convertView, parent) as TextView).apply {
+                    textSize = 15f
+                    setTextColor(Color.parseColor("#F1F5F9"))
+                    setPadding(dp(4), dp(8), dp(28), dp(8))
+                }
+            }
+
+            override fun getDropDownView(
+                position: Int,
+                convertView: View?,
+                parent: android.view.ViewGroup,
+            ): View {
+                return (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                    setBackgroundColor(Color.parseColor("#202B36"))
+                    setTextColor(Color.parseColor("#F1F5F9"))
+                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                }
+            }
+        }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun applyProfile(p: ProfileStore.Profile) {
         hostInput.setText(p.host)
@@ -354,7 +420,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val user = userInput.text.toString().trim()
         val pass = passInput.text.toString()
         if (host.isEmpty() || user.isEmpty()) {
-            appendLog("ホストとユーザー名を入力してください")
+            appendLog(getString(R.string.error_host_user_required))
             return
         }
         val name = profileNameInput.text.toString().trim().ifEmpty { host }
@@ -368,19 +434,19 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         refreshSpinner()
         val pos = profiles.indexOfFirst { it.name == name }
         if (pos >= 0)
-            profileSpinner.setSelection(pos)
-        appendLog("接続先 '$name' を保存しました")
+            profileSpinner.setSelection(pos + 1)
+        appendLog(getString(R.string.log_profile_saved, name))
     }
 
     private fun deleteProfile() {
-        val pos = profileSpinner.selectedItemPosition
+        val pos = profileSpinner.selectedItemPosition - 1
         if (pos !in profiles.indices)
             return
         val name = profiles[pos].name
         profiles.removeAt(pos)
         ProfileStore.save(this, profiles)
         refreshSpinner()
-        appendLog("接続先 '$name' を削除しました")
+        appendLog(getString(R.string.log_profile_deleted, name))
     }
 
     private fun beginConnect(host: String, user: String, pass: String) {
@@ -400,7 +466,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 remoteW = w
                 remoteH = h
             }
-            appendLog("RDP 接続開始: $host ($remoteW x $remoteH)")
+            appendLog(getString(R.string.log_connect_start, host, remoteW, remoteH))
             surfaceView.holder.setFixedSize(remoteW, remoteH)
             pendingConnect = { startSession(host, user, pass) }
             if (surfaceView.holder.surface?.isValid == true) {
@@ -483,7 +549,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             }
             "disconnect" -> {
                 // パッド側からの切断要求
-                appendLog("パッドから切断要求を受信")
+                appendLog(getString(R.string.log_disconnect_request))
                 runOnUiThread { session?.disconnect() }
             }
             "scroll" -> s.sendWheel(o.optInt("dx"), o.optInt("dy"))
@@ -525,7 +591,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val dm = getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager
         val secondary = dm.displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
             ?: run {
-                appendLog("セカンド画面が見つかりません（回転モードを確認）")
+                appendLog(getString(R.string.error_no_secondary))
                 return
             }
         val intent = Intent(Intent.ACTION_MAIN).apply {
@@ -538,7 +604,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val opts = android.app.ActivityOptions.makeBasic()
             .setLaunchDisplayId(secondary.displayId)
         startActivity(intent, opts.toBundle())
-        appendLog("WingPad を Display ${secondary.displayId} に起動")
+        appendLog(getString(R.string.log_pad_launch, secondary.displayId))
     }
 
     private fun appendLog(line: String) {
@@ -550,13 +616,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     // ---- FreerdpSession.Listener ----
 
     override fun onConnected() = runOnUiThread {
-        appendLog("RDP 接続確立 — パッドで操作できます")
+        appendLog(getString(R.string.log_connected))
         // パッドが未起動なら自動でサブ画面に起動する
         launchPadOnSecondary()
     }
 
     override fun onDisconnected(reason: String) = runOnUiThread {
-        appendLog("RDP 切断: $reason")
+        appendLog(getString(R.string.log_disconnected, reason))
         setRdpImmersive(false)
         surfaceView.visibility = View.GONE
         rdpFrame.visibility = View.GONE
@@ -570,15 +636,15 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     // ---- InputServer.Listener ----
 
     override fun onListening() = runOnUiThread {
-        statusView.text = "TCP 127.0.0.1:${InputServer.PORT} で待機中"
+        statusView.text = getString(R.string.status_server_waiting, InputServer.PORT)
     }
 
     override fun onClientConnected() = runOnUiThread {
-        appendLog("● WingPad 接続")
+        appendLog(getString(R.string.log_pad_connected))
     }
 
     override fun onClientDisconnected() = runOnUiThread {
-        appendLog("○ WingPad 切断")
+        appendLog(getString(R.string.log_pad_disconnected))
     }
 
     override fun onEvent(json: String) {
@@ -589,7 +655,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 "display_touch" -> {
                     displayTouchEnabled = event.optBoolean("enabled", true)
                     runOnUiThread {
-                        appendLog("Dispタッチ ${if (displayTouchEnabled) "ON" else "OFF"}")
+                        val state = getString(
+                            if (displayTouchEnabled) R.string.touch_on else R.string.touch_off
+                        )
+                        appendLog(getString(R.string.log_display_touch, state))
                     }
                 }
                 else -> {
@@ -607,7 +676,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     override fun onError(message: String) = runOnUiThread {
-        statusView.text = "サーバーエラー: $message"
+        statusView.text = getString(R.string.status_server_error, message)
         statusView.setTextColor(Color.parseColor("#E37F7F"))
     }
 

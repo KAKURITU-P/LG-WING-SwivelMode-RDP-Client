@@ -38,7 +38,14 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
 
         client = PadClient(initialDisplayTouchEnabled = displayTouchEnabled) { state ->
             runOnUiThread {
-                statusView.text = "[$displayIdLabel] $state"
+                val stateText = getString(
+                    when (state) {
+                        PadClient.ConnectionState.CONNECTING -> R.string.status_connecting
+                        PadClient.ConnectionState.CONNECTED -> R.string.status_connected
+                        PadClient.ConnectionState.RETRYING -> R.string.status_retrying
+                    }
+                )
+                statusView.text = getString(R.string.status_display_state, displayIdLabel, stateText)
                 android.util.Log.d("WingPad", "state=$state")
             }
         }
@@ -82,14 +89,14 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         }
 
         statusView = TextView(this).apply {
-            text = "[$displayIdLabel] 起動中…"
+            text = getString(R.string.status_starting, displayIdLabel)
             textSize = 11f
             setTextColor(Color.parseColor("#7FE3A0"))
             setPadding(16, 8, 16, 8)
         }
 
         val disconnectButton = android.widget.TextView(this).apply {
-            text = "切断"
+            text = getString(R.string.disconnect)
             textSize = 12f
             setTextColor(Color.WHITE)
             gravity = android.view.Gravity.CENTER
@@ -97,7 +104,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             setBackgroundColor(Color.parseColor("#2E3440"))
             setOnClickListener {
                 client.send(EventJson.disconnect())
-                statusView.text = "[$displayIdLabel] 切断要求を送信しました"
+                statusView.text = getString(R.string.disconnect_sent, displayIdLabel)
             }
         }
 
@@ -170,7 +177,9 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
     }
 
     private fun updateHapticsButton(button: TextView) {
-        button.text = if (hapticsEnabled) "振動 ON" else "振動 OFF"
+        button.text = getString(
+            if (hapticsEnabled) R.string.haptics_on else R.string.haptics_off
+        )
         button.setBackgroundColor(
             if (hapticsEnabled) Color.parseColor("#5E81AC") else Color.parseColor("#2E3440")
         )
@@ -186,7 +195,9 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
     }
 
     private fun updateDisplayTouchButton() {
-        displayTouchButton.text = if (displayTouchEnabled) "Dispタッチ ON" else "Dispタッチ OFF"
+        displayTouchButton.text = getString(
+            if (displayTouchEnabled) R.string.display_touch_on else R.string.display_touch_off
+        )
         displayTouchButton.setBackgroundColor(
             if (displayTouchEnabled) Color.parseColor("#5E81AC") else Color.parseColor("#2E3440")
         )

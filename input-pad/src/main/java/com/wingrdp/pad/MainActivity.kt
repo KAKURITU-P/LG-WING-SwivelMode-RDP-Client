@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "WingPad"
+            text = getString(R.string.launcher_title)
             textSize = 28f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -64,12 +64,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         val launchButton = Button(this).apply {
-            text = "セカンド画面にパッドを起動"
+            text = getString(R.string.launch_pad)
             setOnClickListener { launchPad() }
         }
 
         val hint = TextView(this).apply {
-            text = "先に WingRDP（メインアプリ）を起動しておくと即接続します。\nLG Wing 回転モードの下液晶にキーボード＋トラックパッドを表示します。"
+            text = getString(R.string.launcher_hint)
             textSize = 12f
             setTextColor(Color.parseColor("#7B8894"))
             gravity = Gravity.CENTER
@@ -88,14 +88,25 @@ class MainActivity : AppCompatActivity() {
         val displays = dm.displays
         val secondary = secondaryDisplay()
         val sb = StringBuilder()
-        sb.appendLine("検出されたディスプレイ: ${displays.size}")
+        sb.appendLine(getString(R.string.display_count, displays.size))
         for (d in displays) {
-            val mark = if (d.displayId == Display.DEFAULT_DISPLAY) "（メイン）" else "（セカンド）"
-            sb.appendLine("  Display ${d.displayId}: ${d.mode.physicalWidth}x${d.mode.physicalHeight} $mark")
+            val mark = getString(
+                if (d.displayId == Display.DEFAULT_DISPLAY) R.string.display_main
+                else R.string.display_secondary
+            )
+            sb.appendLine(
+                getString(
+                    R.string.display_info_line,
+                    d.displayId,
+                    d.mode.physicalWidth,
+                    d.mode.physicalHeight,
+                    mark,
+                )
+            )
         }
         if (secondary == null) {
             sb.appendLine()
-            sb.appendLine("セカンド画面が見つかりません。回転モードの状態を確認してください。")
+            sb.appendLine(getString(R.string.display_missing))
         }
         infoView.text = sb.toString()
     }

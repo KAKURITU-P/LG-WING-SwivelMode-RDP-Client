@@ -4,7 +4,9 @@ LG Wing のスイベルモード向け RDP クライアント。
 上画面に Windows セッションを表示し、下画面をキーボード＋タッチパッドとして使う
 2 アプリ構成のクライアント。FreeRDP ベース。
 
-最新リリース: [v0.2.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v0.2.0)
+最新リリース: [v1.0.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.0)
+
+表示言語は端末の言語設定に従います。日本語設定では日本語、それ以外では英語で表示します。
 
 ```
 上画面（6.8"）: RDP セッション表示（WingRDP (display)）
@@ -22,6 +24,7 @@ LG Wing のスイベルモード向け RDP クライアント。
 - RDP 接続確立時にパッドを自動起動（サブ画面 / Display 4）
 - 入力側の「切断」ボタンでメインに切断要求を送信
 - 接続プロファイルは Android Keystore-backed の暗号化ストレージに保存
+- 表示言語は端末設定に追従（日本語、その他は英語）
 
 ## 必要なもの
 

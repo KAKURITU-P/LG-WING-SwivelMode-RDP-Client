@@ -17,8 +17,10 @@ import kotlin.concurrent.thread
  */
 class PadClient(
     initialDisplayTouchEnabled: Boolean = true,
-    private val onState: (String) -> Unit,
+    private val onState: (ConnectionState) -> Unit,
 ) {
+
+    enum class ConnectionState { CONNECTING, CONNECTED, RETRYING }
 
     private val outQueue = LinkedBlockingQueue<String>()
     private var socket: Socket? = null
@@ -60,7 +62,7 @@ class PadClient(
     private fun connectLoop() {
         while (!stopped) {
             try {
-                onState("接続中…")
+                onState(ConnectionState.CONNECTING)
                 val s = Socket()
                 s.connect(InetSocketAddress("127.0.0.1", PORT), 3000)
                 socket = s
@@ -69,7 +71,7 @@ class PadClient(
                 w.newLine()
                 w.flush()
                 connected = true
-                onState("接続済み")
+                onState(ConnectionState.CONNECTED)
                 // 送信ループ: キューから取り出してこのスレッドで書き込む
                 while (!stopped) {
                     val line = outQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
@@ -84,7 +86,7 @@ class PadClient(
                 android.util.Log.e(TAG, "connection ended: ${e.javaClass.simpleName}: ${e.message}")
                 connected = false
                 outQueue.clear()
-                onState("未接続 — 2 秒後に再試行")
+                onState(ConnectionState.RETRYING)
                 try {
                     Thread.sleep(2000)
                 } catch (_: InterruptedException) {
