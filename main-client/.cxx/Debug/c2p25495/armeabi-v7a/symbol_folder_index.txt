@@ -1,1 +1,0 @@
-C:\Users\kobai\.zcode\workspace\draft-2bdbbc7d-bfd5-4046-be5a-e5a4c0dc6e41\main-client\build\intermediates\cxx\Debug\c2p25495\obj\armeabi-v7a
