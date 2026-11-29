@@ -35,3 +35,7 @@ Both release variants currently use the developer machine's Android debug keysto
 ## Cross-building FreeRDP
 
 FreeRDP is built for `arm64-v8a`, Android API 28, with RDPGFX, RDPSND, MediaCodec, and OpenSL ES enabled. H.264 hardware decoding is used when the server negotiates and sends H.264. Audio uses the OpenSL ES backend. See `TODO.md` for Windows/NDK build pitfalls from this project.
+
+## Third-party licenses
+
+The Display APK bundles the complete FreeRDP 2.11.2 Apache-2.0 license and OpenSSL 1.1.1w dual OpenSSL/SSLeay license in `assets/third_party/`. The source copies are in [`third_party_licenses/`](third_party_licenses/); the in-app **Open source licenses** button displays these files. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for component versions and distribution notes.

@@ -263,6 +263,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             setOnClickListener { checkForUpdates(this) }
         }
 
+        val licensesButton = Button(this).apply {
+            text = getString(R.string.open_source_licenses)
+            textSize = 14f
+            setOnClickListener { showThirdPartyLicenses() }
+        }
+
         val profileSelector = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
@@ -301,6 +307,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             addView(deleteProfileButton)
             addView(padButton)
             addView(updateButton)
+            addView(licensesButton)
         }
 
         // フォームは縦画面でも見切れないようスクロール可能に
@@ -455,6 +462,28 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 }
             }
         }, "release-check").start()
+    }
+
+    private fun showThirdPartyLicenses() {
+        val notices = listOf(
+            "THIRD_PARTY_NOTICES.txt",
+            "FreeRDP-LICENSE.txt",
+            "OpenSSL-LICENSE.txt"
+        ).joinToString("\n\n") { file ->
+            assets.open("third_party/$file").bufferedReader().use { it.readText() }
+        }
+        val content = TextView(this).apply {
+            text = notices
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val scroll = ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.open_source_licenses)
+            .setView(scroll)
+            .setPositiveButton(R.string.ok, null)
+            .show()
     }
 
     private fun fetchLatestRelease(): Pair<String, String> {

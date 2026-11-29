@@ -64,3 +64,7 @@ Tap **Check for updates** in the Display app. If a newer release is available, t
 - MediaCodec hardware-decodes H.264 when the server negotiates and sends H.264. Audio uses FreeRDP OpenSL ES.
 - The negotiated codec depends on the RDP server.
 - Developer and build instructions are in [BUILDING.md](BUILDING.md).
+
+## Open-source licenses
+
+Open the Display app's connection form and tap **Open source licenses** to view the full license texts bundled for FreeRDP and OpenSSL. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for versions and license details.

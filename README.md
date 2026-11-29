@@ -64,3 +64,7 @@ Display画面の **「更新を確認」** を押します。新しいバージ�
 - RDP映像はサーバーがH.264を選択した場合にMediaCodecでハードウェアデコードします。音声出力はFreeRDPのOpenSL ESを使用します。
 - H.264を使うかどうかは接続先サーバーとのネゴシエーションによります。
 - 開発・ビルド手順は [BUILDING.md](BUILDING.md) を参照してください。
+
+## オープンソースライセンス
+
+Displayアプリの接続先フォームにある「オープンソースライセンス」から、同梱しているFreeRDPとOpenSSLのライセンス全文を確認できます。詳細と第三者ライセンス文書は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
