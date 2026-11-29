@@ -2,7 +2,7 @@
 
 An RDP client for the LG Wing in swivel mode. It shows your Windows PC on the main display and a keyboard and touchpad on the secondary display.
 
-Latest release: [v1.1.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.1.0)
+Latest release: [V1.1.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/latest)
 
 The app follows the device language. Japanese devices show Japanese; other languages fall back to English.
 
