@@ -84,7 +84,9 @@ class KeyboardView @JvmOverloads constructor(
         textAlign = Paint.Align.LEFT
     }
 
-    private val rows get() = KeyLayout.rows(fnMode, symbolMode)
+    private val isJapaneseLayout: Boolean
+        get() = context.resources.configuration.locales[0].language == "ja"
+    private val rows get() = KeyLayout.rows(fnMode, symbolMode, isJapaneseLayout)
     private var capsLockOn = false
 
     override fun onDraw(canvas: Canvas) {

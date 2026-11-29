@@ -10,6 +10,7 @@
     <string name="profile_save">接続先を保存</string>
     <string name="profile_delete">選択中を削除</string>
     <string name="connect">接続</string>
+    <string name="status_waiting_for_swivel">スイベル待ちです。下画面を検出するとRDP接続を開始します。</string>
     <string name="launch_pad">WingPad をサブ画面に起動</string>
     <string name="profile_heading">接続先プリセット</string>
     <string name="profile_subtitle">保存した接続先を選択</string>

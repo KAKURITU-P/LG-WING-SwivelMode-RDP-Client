@@ -10,6 +10,7 @@
     <string name="profile_save">Save connection</string>
     <string name="profile_delete">Delete selected</string>
     <string name="connect">Connect</string>
+    <string name="status_waiting_for_swivel">Waiting for swivel mode. RDP will connect when the lower display is ready.</string>
     <string name="launch_pad">Open WingPad on the secondary display</string>
     <string name="profile_heading">Connection presets</string>
     <string name="profile_subtitle">Choose a saved connection</string>

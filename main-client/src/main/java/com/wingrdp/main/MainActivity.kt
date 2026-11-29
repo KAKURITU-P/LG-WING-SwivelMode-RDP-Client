@@ -7,6 +7,9 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Build
 import android.content.res.Configuration
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.Display
@@ -29,7 +32,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Date
 
-class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.Listener {
+class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.Listener,
+    DisplayManager.DisplayListener {
 
     private lateinit var titleView: TextView
     private lateinit var statusView: TextView
@@ -46,6 +50,9 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var cursorOverlay: CursorOverlayView
     private lateinit var rdpFrame: android.widget.FrameLayout
     private lateinit var swivelGuideOverlay: View
+    private val displayManager by lazy {
+        getSystemService(DISPLAY_SERVICE) as DisplayManager
+    }
 
     private var profiles: MutableList<ProfileStore.Profile> = mutableListOf()
 
@@ -64,9 +71,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private var activeMods: List<Int> = emptyList()
 
     private var pendingConnect: (() -> Unit)? = null
+    private var pendingRdpConnection: PendingRdpConnection? = null
     @Volatile private var displayTouchEnabled = true
     private var immersiveRdp = false
     private var padLaunchedForSession = false
+
+    private data class PendingRdpConnection(val host: String, val user: String, val pass: String)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,6 +116,17 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         super.onDestroy()
     }
 
+    override fun onStart() {
+        super.onStart()
+        displayManager.registerDisplayListener(this, Handler(Looper.getMainLooper()))
+        handleDisplayTopologyChanged()
+    }
+
+    override fun onStop() {
+        displayManager.unregisterDisplayListener(this)
+        super.onStop()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && immersiveRdp) setRdpImmersive(true)
@@ -113,12 +134,14 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        updateSwivelGuide(newConfig)
-        if (newConfig.orientation != Configuration.ORIENTATION_PORTRAIT &&
-            session?.isConnected == true && !padLaunchedForSession) {
-            launchPadOnSecondary()
-        }
+        handleDisplayTopologyChanged()
     }
+
+    override fun onDisplayAdded(displayId: Int) = handleDisplayTopologyChanged()
+
+    override fun onDisplayChanged(displayId: Int) = handleDisplayTopologyChanged()
+
+    override fun onDisplayRemoved(displayId: Int) = handleDisplayTopologyChanged()
 
     private fun setRdpImmersive(enabled: Boolean) {
         immersiveRdp = enabled
@@ -594,6 +617,16 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     private fun beginConnect(host: String, user: String, pass: String) {
+        if (secondaryDisplay() == null) {
+            pendingRdpConnection = PendingRdpConnection(host, user, pass)
+            statusView.text = getString(R.string.status_waiting_for_swivel)
+            return
+        }
+        pendingRdpConnection = null
+        startRdpConnection(host, user, pass)
+    }
+
+    private fun startRdpConnection(host: String, user: String, pass: String) {
         padLaunchedForSession = false
         setRdpImmersive(true)
         // 全画面化: リモート解像度を SurfaceView の実サイズに合わせるため
@@ -733,8 +766,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
      * WingPad 側は誤ってメイン画面で起動しても自己再配置するため保険が二重。
      */
     private fun launchPadOnSecondary() {
-        val dm = getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager
-        val secondary = dm.displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
+        val secondary = secondaryDisplay()
             ?: run {
                 appendLog(getString(R.string.error_no_secondary))
                 return
@@ -753,10 +785,23 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         appendLog(getString(R.string.log_pad_launch, secondary.displayId))
     }
 
-    private fun updateSwivelGuide(configuration: Configuration = resources.configuration) {
+    private fun secondaryDisplay(): Display? = displayManager.displays.firstOrNull {
+        it.displayId != Display.DEFAULT_DISPLAY && it.state == Display.STATE_ON
+    }
+
+    private fun handleDisplayTopologyChanged() {
         if (!::swivelGuideOverlay.isInitialized) return
-        val showGuide = session?.isConnected == true &&
-            configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        val secondary = secondaryDisplay()
+        val pending = pendingRdpConnection
+        if (secondary != null && pending != null && session == null) {
+            pendingRdpConnection = null
+            startRdpConnection(pending.host, pending.user, pending.pass)
+            return
+        }
+        if (secondary != null && session?.isConnected == true && !padLaunchedForSession)
+            launchPadOnSecondary()
+
+        val showGuide = secondary == null && session?.isConnected == true
         swivelGuideOverlay.visibility = if (showGuide) View.VISIBLE else View.GONE
     }
 
@@ -770,16 +815,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onConnected() = runOnUiThread {
         appendLog(getString(R.string.log_connected))
-        updateSwivelGuide()
-        // 縦画面では接続を維持してスイベル案内を表示し、スイベル後にパッドを起動する
-        if (resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT)
-            launchPadOnSecondary()
+        handleDisplayTopologyChanged()
     }
 
     override fun onDisconnected(reason: String) = runOnUiThread {
         appendLog(getString(R.string.log_disconnected, reason))
+        pendingRdpConnection = null
         padLaunchedForSession = false
-        updateSwivelGuide()
         setRdpImmersive(false)
         surfaceView.visibility = View.GONE
         rdpFrame.visibility = View.GONE
@@ -788,6 +830,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         formScroll.visibility = View.VISIBLE
         logScroll.visibility = View.GONE
         session = null
+        statusView.text = getString(R.string.status_server_waiting, InputServer.PORT)
+        handleDisplayTopologyChanged()
     }
 
     // ---- InputServer.Listener ----

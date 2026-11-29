@@ -29,9 +29,9 @@ data class KeyDef(
 )
 
 /**
- * JIS 配列（Windows Set-1 スキャンコード）。
- * 日本語変換はリモート側の IME が担うため、パッドは物理キーボードの
- * スキャンコードを送るだけ。Fn レイヤーでファンクション/編集キーを提供する。
+ * JIS / US 配列（Windows Set-1 スキャンコード）。
+ * 配列選択は端末のロケールに従い、日本語ではJIS、それ以外ではUSを使う。
+ * 日本語変換はリモート側のIMEが担い、Fnレイヤーでファンクション/編集キーを提供する。
  */
 object KeyLayout {
 
@@ -106,7 +106,67 @@ object KeyLayout {
         KeyDef("Enter", 0x1C, 1.2f),
     )
 
+    // English locales use a standard US ANSI mapping. Smaller punctuation weights
+    // keep the full physical key set usable on the lower touch display.
+    private val rowToolbarUs = listOf(
+        KeyDef("", -1, 2.2f),
+        KeyDef("Esc", 0x01),
+        KeyDef("Tab", 0x0F),
+        KeyDef("", -1, 0.8f),
+        KeyDef("?123", 0, 1.1f, isSymbolToggle = true),
+        KeyDef("Fn", 0, isFnToggle = true),
+        KeyDef("", -1, 2.2f),
+    )
+
+    private val rowNumberUs = listOf(
+        KeyDef("`", 0x29, 0.75f, symLabel = "~", symSc = 0x29, symShift = true),
+        KeyDef("1", 0x02, 0.85f, symLabel = "!", symSc = 0x02, symShift = true),
+        KeyDef("2", 0x03, 0.85f, symLabel = "@", symSc = 0x03, symShift = true),
+        KeyDef("3", 0x04, 0.85f, symLabel = "#", symSc = 0x04, symShift = true),
+        KeyDef("4", 0x05, 0.85f, symLabel = "$", symSc = 0x05, symShift = true),
+        KeyDef("5", 0x06, 0.85f, symLabel = "%", symSc = 0x06, symShift = true),
+        KeyDef("6", 0x07, 0.85f, symLabel = "^", symSc = 0x07, symShift = true),
+        KeyDef("7", 0x08, 0.85f, symLabel = "&", symSc = 0x08, symShift = true),
+        KeyDef("8", 0x09, 0.85f, symLabel = "*", symSc = 0x09, symShift = true),
+        KeyDef("9", 0x0A, 0.85f, symLabel = "(", symSc = 0x0A, symShift = true),
+        KeyDef("0", 0x0B, 0.85f, symLabel = ")", symSc = 0x0B, symShift = true),
+        KeyDef("-", 0x0C, 0.95f, symLabel = "_", symSc = 0x0C, symShift = true),
+        KeyDef("=", 0x0D, 0.95f, symLabel = "+", symSc = 0x0D, symShift = true),
+    )
+
+    private val rowQUs = listOf(
+        KeyDef("Q", 0x10, 0.95f), KeyDef("W", 0x11, 0.95f),
+        KeyDef("E", 0x12, 0.95f), KeyDef("R", 0x13, 0.95f),
+        KeyDef("T", 0x14, 0.95f), KeyDef("Y", 0x15, 0.95f),
+        KeyDef("U", 0x16, 0.95f), KeyDef("I", 0x17, 0.95f),
+        KeyDef("O", 0x18, 0.95f, symLabel = "{", symSc = 0x1A, symShift = true),
+        KeyDef("P", 0x19, 0.95f, symLabel = "}", symSc = 0x1B, symShift = true),
+        KeyDef("[", 0x1A, 0.8f), KeyDef("]", 0x1B, 0.8f), KeyDef("\\", 0x2B, 0.8f),
+    )
+
+    private val rowAUs = listOf(
+        KeyDef("", -1, 0.4f),
+        KeyDef("A", 0x1E, 0.9f), KeyDef("S", 0x1F, 0.9f),
+        KeyDef("D", 0x20, 0.9f), KeyDef("F", 0x21, 0.9f),
+        KeyDef("G", 0x22, 0.9f), KeyDef("H", 0x23, 0.9f),
+        KeyDef("J", 0x24, 0.9f), KeyDef("K", 0x25, 0.9f),
+        KeyDef("L", 0x26, 0.9f), KeyDef(";", 0x27, 0.85f), KeyDef("'", 0x28, 0.85f),
+        KeyDef("", -1, 0.4f),
+    )
+
+    private val rowZUs = listOf(
+        KeyDef("Shift", 0x2A, 1.1f, isModifier = true),
+        KeyDef("Z", 0x2C, 0.9f), KeyDef("X", 0x2D, 0.9f),
+        KeyDef("C", 0x2E, 0.9f), KeyDef("V", 0x2F, 0.9f),
+        KeyDef("B", 0x30, 0.9f), KeyDef("N", 0x31, 0.9f), KeyDef("M", 0x32, 0.9f),
+        KeyDef(",", 0x33, 0.75f), KeyDef(".", 0x34, 0.75f), KeyDef("/", 0x35, 0.75f),
+        KeyDef("BS", 0x0E, 1.1f),
+    )
+
     private val symbolToolbar = rowToolbar.map { key ->
+        if (key.isSymbolToggle) key.copy(label = "ABC") else key
+    }
+    private val symbolToolbarUs = rowToolbarUs.map { key ->
         if (key.isSymbolToggle) key.copy(label = "ABC") else key
     }
 
@@ -134,6 +194,37 @@ object KeyLayout {
         symbol("\"", 0x03, true), symbol("'", 0x08, true),
         symbol(":", 0x34), symbol(";", 0x33),
         symbol("!", 0x02, true), symbol("?", 0x35, true),
+        KeyDef("BS", 0x0E, 1.45f),
+    )
+
+    private val symbolRowNumberUs = listOf(
+        symbol("~", 0x29, true), symbol("!", 0x02, true), symbol("@", 0x03, true),
+        symbol("#", 0x04, true), symbol("$", 0x05, true), symbol("%", 0x06, true),
+        symbol("^", 0x07, true), symbol("&", 0x08, true), symbol("*", 0x09, true),
+        symbol("(", 0x0A, true), symbol(")", 0x0B, true), symbol("_", 0x0C, true),
+        symbol("+", 0x0D, true),
+    )
+
+    private val symbolRowQUs = listOf(
+        symbol("`", 0x29), symbol("[", 0x1A), symbol("]", 0x1B),
+        symbol("{", 0x1A, true), symbol("}", 0x1B, true),
+        symbol("\\", 0x2B), symbol("|", 0x2B, true),
+        symbol("-", 0x0C), symbol("=", 0x0D), symbol(":", 0x27, true),
+        symbol(";", 0x27), symbol("\"", 0x28, true), symbol("'", 0x28),
+    )
+
+    private val symbolRowAUs = listOf(
+        KeyDef("", -1, 0.4f), symbol("@", 0x03, true), symbol("#", 0x04, true),
+        symbol("$", 0x05, true), symbol("%", 0x06, true), symbol("&", 0x07, true),
+        symbol("*", 0x09, true), symbol("(", 0x0A, true), symbol(")", 0x0B, true),
+        symbol("<", 0x33, true), symbol(">", 0x34, true), symbol("?", 0x35, true),
+        KeyDef("", -1, 0.4f),
+    )
+
+    private val symbolRowZUs = listOf(
+        symbol(",", 0x33), symbol(".", 0x34), symbol("/", 0x35),
+        symbol(":", 0x27, true), symbol("\"", 0x28, true),
+        symbol("<", 0x33, true), symbol(">", 0x34, true), symbol("?", 0x35, true),
         KeyDef("BS", 0x0E, 1.45f),
     )
 
@@ -166,9 +257,18 @@ object KeyLayout {
         KeyDef("-", 0x0C), KeyDef("BS", 0x0E, 1.45f),
     )
 
-    fun rows(fnMode: Boolean, symbolMode: Boolean): List<List<KeyDef>> = when {
-        fnMode -> listOf(rowToolbar, fnRowNumber, fnRowQ, fnRowA, fnRowZ, rowBottom)
-        symbolMode -> listOf(symbolToolbar, rowNumber, symbolRowQ, symbolRowA, symbolRowZ, rowBottom)
-        else -> listOf(rowToolbar, rowNumber, rowQ, rowA, rowZ, rowBottom)
+    fun rows(fnMode: Boolean, symbolMode: Boolean, japaneseLayout: Boolean): List<List<KeyDef>> {
+        val toolbar = if (japaneseLayout) rowToolbar else rowToolbarUs
+        return when {
+            fnMode -> listOf(toolbar, fnRowNumber, fnRowQ, fnRowA, fnRowZ, rowBottom)
+            symbolMode -> if (japaneseLayout)
+                listOf(symbolToolbar, rowNumber, symbolRowQ, symbolRowA, symbolRowZ, rowBottom)
+            else
+                listOf(symbolToolbarUs, symbolRowNumberUs, symbolRowQUs, symbolRowAUs, symbolRowZUs, rowBottom)
+            else -> if (japaneseLayout)
+                listOf(rowToolbar, rowNumber, rowQ, rowA, rowZ, rowBottom)
+            else
+                listOf(rowToolbarUs, rowNumberUs, rowQUs, rowAUs, rowZUs, rowBottom)
+        }
     }
 }
