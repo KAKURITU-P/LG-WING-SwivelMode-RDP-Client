@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 rootProject.name = "LGWingRDP"
 include(":main-client")
 include(":input-pad")
+include(":input-sample")

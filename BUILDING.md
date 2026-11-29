@@ -16,6 +16,12 @@ Set `sdk.dir` in `local.properties`. Set `FREERDP_INSTALL_ROOT` to the FreeRDP i
 ./gradlew.bat "-PFREERDP_INSTALL_ROOT=H:/path/to/freerdp-install" assembleRelease
 ```
 
+The independent protocol sample app has no FreeRDP dependency and can be built on its own:
+
+```powershell
+./gradlew.bat :input-sample:assembleDebug
+```
+
 The equivalent environment variable is also supported. The default is `freerdp-media-install` under the repository root.
 
 Required native libraries in `main-client/src/main/jniLibs/arm64-v8a/`:

@@ -2,7 +2,7 @@
 
 An RDP client for the LG Wing in swivel mode. It shows your Windows PC on the main display and a keyboard and touchpad on the secondary display.
 
-Latest release: [v1.1.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.1.0)
+Latest release: [v1.0.1](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.1)
 
 The app follows the device language. Japanese devices show Japanese; other languages fall back to English.
 
@@ -64,6 +64,7 @@ Tap **Check for updates** in the Display app. If a newer release is available, t
 - MediaCodec hardware-decodes H.264 when the server negotiates and sends H.264. Audio uses FreeRDP OpenSL ES.
 - The negotiated codec depends on the RDP server.
 - Developer and build instructions are in [BUILDING.md](BUILDING.md).
+- To build a custom Input app, see the [input protocol specification and Kotlin sample](docs/INPUT_PROTOCOL.md). Launch your app separately; it connects to Display directly.
 
 ## Open-source licenses
 

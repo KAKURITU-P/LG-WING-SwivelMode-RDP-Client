@@ -2,7 +2,7 @@
 
 LG Wing のスイベルモードで、上画面に Windows PC、下画面にキーボードとタッチパッドを表示する RDP クライアントです。
 
-最新版: [v1.1.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.1.0)
+最新版: [v1.0.1](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.1)
 
 表示言語は端末設定に従います。日本語設定では日本語、それ以外では英語になります。
 
@@ -64,6 +64,7 @@ Display画面の **「更新を確認」** を押します。新しいバージ�
 - RDP映像はサーバーがH.264を選択した場合にMediaCodecでハードウェアデコードします。音声出力はFreeRDPのOpenSL ESを使用します。
 - H.264を使うかどうかは接続先サーバーとのネゴシエーションによります。
 - 開発・ビルド手順は [BUILDING.md](BUILDING.md) を参照してください。
+- 独自のInputアプリを作る場合は、[入力プロトコル仕様とKotlinサンプル](docs/INPUT_PROTOCOL.ja.md)を参照してください。自作アプリはDisplayから起動せず、別途起動して接続します。
 
 ## オープンソースライセンス
 
