@@ -7,7 +7,7 @@
     <string name="display_main">（メイン）</string>
     <string name="display_secondary">（セカンド）</string>
     <string name="display_info_line">  Display %1$d: %2$d × %3$d %4$s</string>
-    <string name="display_missing">セカンド画面が見つかりません。回転モードの状態を確認してください。</string>
+    <string name="display_missing">セカンド画面が見つかりません。</string>
     <string name="status_starting">[%1$s] 起動中…</string>
     <string name="status_display_state">[%1$s] %2$s</string>
     <string name="status_connecting">接続中…</string>

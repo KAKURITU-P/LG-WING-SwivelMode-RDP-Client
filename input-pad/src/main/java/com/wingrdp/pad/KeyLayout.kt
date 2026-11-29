@@ -45,10 +45,10 @@ object KeyLayout {
         KeyDef("半/全", 0x29, 1.25f),
         KeyDef("Esc", 0x01, 1.0f),
         KeyDef("Tab", 0x0F, 1.0f),
-        KeyDef("?123", 0, 0.95f, isSymbolToggle = true),
         KeyDef(",", 0x33, 0.75f),
         KeyDef(".", 0x34, 0.75f),
         KeyDef("ー", 0x0C, 0.75f),
+        KeyDef("?123", 0, 0.95f, isSymbolToggle = true),
         KeyDef("Fn", 0, 1.0f, isFnToggle = true),
     )
 

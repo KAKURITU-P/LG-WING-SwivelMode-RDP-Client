@@ -19,7 +19,7 @@
     <string name="log_profile_deleted">接続先「%1$s」を削除しました</string>
     <string name="log_connect_start">RDP 接続開始: %1$s（%2$d × %3$d）</string>
     <string name="log_disconnect_request">パッドから切断要求を受信</string>
-    <string name="error_no_secondary">セカンド画面が見つかりません（回転モードを確認）</string>
+    <string name="error_no_secondary">セカンド画面が見つかりません。</string>
     <string name="log_pad_launch">WingPad を Display %1$d に起動</string>
     <string name="log_connected">RDP 接続確立 — パッドで操作できます</string>
     <string name="log_disconnected">RDP 切断: %1$s</string>
@@ -34,7 +34,7 @@
     <string name="display_secondary">（セカンド）</string>
     <string name="display_count">検出されたディスプレイ: %1$d</string>
     <string name="display_info_line">  Display %1$d: %2$d × %3$d %4$s</string>
-    <string name="display_missing">セカンド画面が見つかりません。回転モードの状態を確認してください。</string>
+    <string name="display_missing">セカンド画面が見つかりません。</string>
     <string name="check_updates">更新を確認</string>
     <string name="checking_updates">確認中…</string>
     <string name="update_available_title">アップデートがあります</string>
@@ -47,4 +47,5 @@
     <string name="update_error_message">インターネット接続を確認して、後でもう一度お試しください。</string>
     <string name="ok">OK</string>
     <string name="open_source_licenses">オープンソースライセンス</string>
+    <string name="swivel_connected_hint">RDPに接続しました。スイベルして、下画面のWingRDP Inputをお使いください。</string>
 </resources>

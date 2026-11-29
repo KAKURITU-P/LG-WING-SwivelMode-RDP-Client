@@ -63,6 +63,8 @@ class KeyboardView @JvmOverloads constructor(
     private val keyPressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#4C566A") }
     private val modifierPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#3B4252") }
     private val modifierOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#5E81AC") }
+    private val capsOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#39AFC7") }
+    private val enterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#39AFC7") }
     private val fnOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#B48EAD") }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#434C5E")
@@ -83,6 +85,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private val rows get() = KeyLayout.rows(fnMode, symbolMode)
+    private var capsLockOn = false
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
@@ -109,6 +112,8 @@ class KeyboardView @JvmOverloads constructor(
                     (key.isFnToggle && fnMode) || (key.isSymbolToggle && symbolMode) -> fnOnPaint
                     key.isModifier && modifierOn(key) -> modifierOnPaint
                     isPressed -> keyPressedPaint
+                    key.scancode == CAPS_LOCK_SCANCODE && capsLockOn -> capsOnPaint
+                    key.scancode == ENTER_SCANCODE -> enterPaint
                     key.isModifier -> modifierPaint
                     else -> keyPaint
                 }
@@ -177,7 +182,8 @@ class KeyboardView @JvmOverloads constructor(
                 cancelSym()
                 symFired = false
                 val key = currentKey() ?: return true
-                if (key.scancode >= 0 && !key.isModifier && !key.isFnToggle && !key.isSymbolToggle) {
+                if (key.scancode >= 0 && key.scancode != CAPS_LOCK_SCANCODE &&
+                    !key.isModifier && !key.isFnToggle && !key.isSymbolToggle) {
                     if (key.symLabel != null) scheduleSym() else scheduleRepeat()
                 }
             }
@@ -189,7 +195,8 @@ class KeyboardView @JvmOverloads constructor(
                     cancelSym()
                     symFired = false
                     val key = currentKey()
-                    if (key != null && key.scancode >= 0 && !key.isModifier && !key.isFnToggle && !key.isSymbolToggle) {
+                    if (key != null && key.scancode >= 0 && key.scancode != CAPS_LOCK_SCANCODE &&
+                        !key.isModifier && !key.isFnToggle && !key.isSymbolToggle) {
                         if (key.symLabel != null) scheduleSym() else scheduleRepeat()
                     }
                 }
@@ -257,6 +264,7 @@ class KeyboardView @JvmOverloads constructor(
                     win = mods.win,
                 )
                 listener?.onKey(key.scancode, sendMods, ext)
+                if (key.scancode == CAPS_LOCK_SCANCODE) capsLockOn = !capsLockOn
                 // スマホ IME 風: 通常キーを打った後は Shift だけ自動解除
                 // （Ctrl/Alt/Win はロック保持して Ctrl+C 等の連続入力を可能にする）
                 mods.shift = false
@@ -323,6 +331,8 @@ class KeyboardView @JvmOverloads constructor(
         private const val REPEAT_DELAY = 400L
         private const val REPEAT_INTERVAL = 50L
         private const val SYM_LONG_PRESS = 300L
+        private const val CAPS_LOCK_SCANCODE = 0x3A
+        private const val ENTER_SCANCODE = 0x1C
         private const val LABEL_BASE_SIZE = 30f
         private const val LABEL_MIN_SIZE = 24f
         private const val LABEL_HINT_SIZE = 16f

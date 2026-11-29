@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Build
+import android.content.res.Configuration
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.Display
@@ -44,6 +45,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var surfaceView: SurfaceView
     private lateinit var cursorOverlay: CursorOverlayView
     private lateinit var rdpFrame: android.widget.FrameLayout
+    private lateinit var swivelGuideOverlay: View
 
     private var profiles: MutableList<ProfileStore.Profile> = mutableListOf()
 
@@ -64,20 +66,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private var pendingConnect: (() -> Unit)? = null
     @Volatile private var displayTouchEnabled = true
     private var immersiveRdp = false
+    private var padLaunchedForSession = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // 縦画面（回転モード解除中）はスイベル案内のみを表示する
-        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
-            val guide = android.widget.ImageView(this).apply {
-                setImageResource(R.drawable.swivel_guide)
-                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                setBackgroundColor(Color.parseColor("#101418"))
-            }
-            setContentView(guide)
-            return
-        }
 
         buildUi()
 
@@ -117,6 +109,15 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && immersiveRdp) setRdpImmersive(true)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateSwivelGuide(newConfig)
+        if (newConfig.orientation != Configuration.ORIENTATION_PORTRAIT &&
+            session?.isConnected == true && !padLaunchedForSession) {
+            launchPadOnSecondary()
+        }
     }
 
     private fun setRdpImmersive(enabled: Boolean) {
@@ -341,6 +342,33 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val logScroll = ScrollView(this).apply { addView(logView) }
         this.logScroll = logScroll
 
+        val guideImage = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.swivel_guide)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.parseColor("#101418"))
+        }
+        val guideMessage = TextView(this).apply {
+            text = getString(R.string.swivel_connected_hint)
+            textSize = 18f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(20), dp(12), dp(20), dp(20))
+            setBackgroundColor(Color.parseColor("#101418"))
+        }
+        swivelGuideOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#101418"))
+            isClickable = true
+            setOnTouchListener { _, _ -> true }
+            addView(guideImage, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+            addView(guideMessage, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+
         // RDP 画面 + カーソルオーバーレイ（SurfaceView と重ねる）
         cursorOverlay = CursorOverlayView(this)
         val frame = android.widget.FrameLayout(this).apply {
@@ -350,6 +378,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             ))
             addView(cursorOverlay, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+            addView(swivelGuideOverlay, android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             ))
@@ -562,6 +594,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     private fun beginConnect(host: String, user: String, pass: String) {
+        padLaunchedForSession = false
         setRdpImmersive(true)
         // 全画面化: リモート解像度を SurfaceView の実サイズに合わせるため
         titleView.visibility = View.GONE
@@ -716,7 +749,15 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val opts = android.app.ActivityOptions.makeBasic()
             .setLaunchDisplayId(secondary.displayId)
         startActivity(intent, opts.toBundle())
+        padLaunchedForSession = true
         appendLog(getString(R.string.log_pad_launch, secondary.displayId))
+    }
+
+    private fun updateSwivelGuide(configuration: Configuration = resources.configuration) {
+        if (!::swivelGuideOverlay.isInitialized) return
+        val showGuide = session?.isConnected == true &&
+            configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        swivelGuideOverlay.visibility = if (showGuide) View.VISIBLE else View.GONE
     }
 
     private fun appendLog(line: String) {
@@ -729,12 +770,16 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onConnected() = runOnUiThread {
         appendLog(getString(R.string.log_connected))
-        // パッドが未起動なら自動でサブ画面に起動する
-        launchPadOnSecondary()
+        updateSwivelGuide()
+        // 縦画面では接続を維持してスイベル案内を表示し、スイベル後にパッドを起動する
+        if (resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT)
+            launchPadOnSecondary()
     }
 
     override fun onDisconnected(reason: String) = runOnUiThread {
         appendLog(getString(R.string.log_disconnected, reason))
+        padLaunchedForSession = false
+        updateSwivelGuide()
         setRdpImmersive(false)
         surfaceView.visibility = View.GONE
         rdpFrame.visibility = View.GONE
