@@ -75,7 +75,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] v1.1.1（bridge / 旧 debug 鍵）を公開（[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.1.1)）
 - [x] v1.2.0（正規鍵）を公開（[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.0)／移行手順は [RELEASE_NOTICE.md](RELEASE_NOTICE.md)）
 - [x] Win/Alt の一時固定解除と US 配列のヒント・記号重複を修正（[v1.2.1 Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.1)）
-- [x] 縦画面の詳細設定で出る白い余白を修正（v1.2.2）
+- [x] 縦画面の詳細設定で出る白い余白と保存ボタンの分かりにくさを修正（[v1.2.2 Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.2)）
 - [x] `versionCode` / `versionName` を 10 / 1.2.0 へ更新
 - [ ] Input 側の振動 / Dispタッチ設定もバックアップ対象にするか判断（現状は Display のプリセットと詳細設定のみ）
 
