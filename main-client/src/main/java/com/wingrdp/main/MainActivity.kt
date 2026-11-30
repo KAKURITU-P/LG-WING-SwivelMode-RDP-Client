@@ -25,8 +25,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
@@ -78,51 +76,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     @Volatile private var displayTouchEnabled = true
     private var immersiveRdp = false
     private var padLaunchedForSession = false
-    private var pendingBackupJson: String? = null
-
-    private val exportBackupLauncher =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            if (uri == null) return@registerForActivityResult
-            val json = pendingBackupJson ?: return@registerForActivityResult
-            pendingBackupJson = null
-            try {
-                contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(json.toByteArray(Charsets.UTF_8))
-                }
-                Toast.makeText(this, R.string.backup_exported, Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                Toast.makeText(
-                    this,
-                    getString(R.string.backup_error, e.message ?: ""),
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-        }
-
-    private val importBackupLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) return@registerForActivityResult
-            try {
-                val text = contentResolver.openInputStream(uri)?.use { input ->
-                    input.bufferedReader(Charsets.UTF_8).readText()
-                } ?: throw IllegalArgumentException("empty file")
-                val result = BackupManager.importJson(this, text)
-                loadProfiles()
-                val message = getString(R.string.backup_imported, result.profileCount) +
-                    if (result.hadPasswords) "" else "\n\n" + getString(R.string.backup_password_hint)
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.backup_import_title)
-                    .setMessage(message)
-                    .setPositiveButton(R.string.ok) { _, _ -> recreate() }
-                    .show()
-            } catch (e: Exception) {
-                Toast.makeText(
-                    this,
-                    getString(R.string.backup_error, e.message ?: ""),
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-        }
 
     private data class PendingRdpConnection(val host: String, val user: String, val pass: String)
 
@@ -321,20 +274,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             setOnClickListener { deleteProfile() }
         }
 
-        val exportBackupButton = Button(this).apply {
-            text = getString(R.string.backup_export)
-            textSize = 14f
-            setOnClickListener { confirmExportBackup() }
-        }
-
-        val importBackupButton = Button(this).apply {
-            text = getString(R.string.backup_import)
-            textSize = 14f
-            setOnClickListener {
-                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
-            }
-        }
-
         val connectButton = Button(this).apply {
             text = getString(R.string.connect)
             textSize = 15f
@@ -416,8 +355,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             addView(connectButton)
             addView(saveProfileButton)
             addView(deleteProfileButton)
-            addView(exportBackupButton)
-            addView(importBackupButton)
             addView(padButton)
             addView(updateButton)
             addView(licensesButton)
@@ -522,23 +459,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private fun loadProfiles() {
         profiles = ProfileStore.load(this)
         refreshSpinner()
-    }
-
-    private fun confirmExportBackup() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.backup_export_title)
-            .setMessage(R.string.backup_export_question)
-            .setPositiveButton(R.string.backup_with_password) { _, _ -> startBackupExport(true) }
-            .setNegativeButton(R.string.backup_without_password) { _, _ -> startBackupExport(false) }
-            .setNeutralButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun startBackupExport(includePasswords: Boolean) {
-        pendingBackupJson = BackupManager.exportJson(this, includePasswords)
-        val name = "wingrdp-backup-" +
-            DateFormat.format("yyyyMMdd-HHmmss", Date()).toString() + ".json"
-        exportBackupLauncher.launch(name)
     }
 
     private fun refreshSpinner() {

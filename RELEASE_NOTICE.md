@@ -11,11 +11,11 @@
 **次の正規鍵リリース（v1.2.0）への移行手順**
 
 1. v1.1.1 に更新します
-2. Display の「バックアップを書き出す」で設定ファイルを保存します
+2. Display の「詳細設定」→「バックアップを書き出す」で設定ファイルを保存します
    - パスワード込みを選べば、再入力なしで復元できます（平文 JSON なので保管場所に注意）
 3. **WingRDP（表示）と WingRDP（入力）の両方をアンインストール**します
 4. 正規鍵で署名された v1.2.0 の Display APK / Input APK をインストールします
-5. Display の「バックアップを読み込む」で手順 2 のファイルを選択します
+5. Display の「詳細設定」→「バックアップを読み込む」で手順 2 のファイルを選択します
 
 - パスワードなしで書き出した場合は、読み込み後に接続フォームでパスワードを再入力してください
 - v1.1.1 を飛ばして更新した場合、旧バージョンのプリセットと設定は復元できません
@@ -23,7 +23,7 @@
 ### v1.2.0（正規鍵で署名）
 
 - 署名鍵を専用のリリース鍵に変更しました。既存アプリとは上書き更新できないため、必ず上記の移行手順をお願いします
-- バックアップファイルがあれば、インストール後に「バックアップを読み込む」で復元できます
+- バックアップファイルがあれば、インストール後に「詳細設定」の「バックアップを読み込む」で復元できます
 
 ## English
 
@@ -36,10 +36,10 @@
 **How to migrate to the next release (v1.2.0, signed with the release key)**
 
 1. Update to v1.1.1.
-2. Use **Export backup** in Display and save the JSON file. Choose "Include passwords" to restore them automatically (the file is plain text; store it safely).
+2. Use **Settings → Export backup** in Display and save the JSON file. Choose "Include passwords" to restore them automatically (the file is plain text; store it safely).
 3. **Uninstall both WingRDP (Display) and WingRDP (Input)**.
 4. Install the v1.2.0 Display and Input APKs signed with the release key.
-5. Use **Import backup** in Display and select the file from step 2.
+5. Use **Settings → Import backup** in Display and select the file from step 2.
 
 - If you exported without passwords, re-enter them in the connection form after import.
 - If you skip v1.1.1, presets and settings from the old version cannot be recovered.
@@ -47,4 +47,4 @@
 ### v1.2.0 (signed with the release key)
 
 - The app is now signed with a dedicated release key. In-place updates from older APKs are not possible; follow the steps above.
-- If you have a backup file, restore it with **Import backup** after installing.
+- If you have a backup file, restore it with **Settings → Import backup** after installing.

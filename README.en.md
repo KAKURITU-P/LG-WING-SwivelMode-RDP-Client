@@ -32,12 +32,13 @@ Open **Settings** in the Display app to change:
 - **Display language**: follow device / Japanese / English
 - **Keyboard layout**: follow device / JIS / US
 - **Auto-launch input app**: pick any installed app; the default launches WingRDP Input
+- **Backup**: export/import connection presets and the settings above as JSON
 
 Language and layout are pushed to the input client with a `config` event. Reconnect the input app to apply changes (WingRDP Input reconnects when you leave Settings). A custom input app can be auto-launched on the lower display or started manually.
 
 ## Backup
 
-Use **Export backup** in Display to save connection presets and Display settings to a JSON file. You can choose whether to include passwords (an included backup contains plain-text credentials, so store it safely). Use **Import backup** to restore them.
+Use **Export backup** in Display's **Settings** to save connection presets and Display settings to a JSON file. You can choose whether to include passwords (an included backup contains plain-text credentials, so store it safely). Use **Import backup** on the same screen to restore them.
 
 See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving to the release-key build.
 
