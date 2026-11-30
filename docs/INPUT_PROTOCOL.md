@@ -18,7 +18,7 @@ The server listens only on the IPv4 loopback interface. It accepts one client at
 - Transport: TCP over Android loopback, `127.0.0.1:3390`.
 - Encoding: UTF-8 JSON, one complete object per line (`\n`).
 - Send a `hello` event first. The current server recognizes `displayTouch`; other hello fields are informational.
-- The current server does not send protocol responses. A successful TCP connection means only that the socket connected, not that an RDP session is ready.
+- The server sends one `config` event right after connect. There are no other protocol responses. A successful TCP connection means only that the socket connected, not that an RDP session is ready.
 - Events sent before a client connects are not queued by WingRDP Display. Reconnect after a disconnect and send `hello` again.
 
 Example stream:
@@ -45,6 +45,14 @@ Fields not listed for an event are ignored. Unknown event types are ignored.
 | `scroll` | `dx`, `dy` integers | Sends horizontal/vertical wheel input. Zero means no movement on that axis; sign controls direction. Magnitude controls the requested wheel amount. |
 | `display_touch` | `enabled` boolean | Enables or disables click-by-touch on the main display. |
 | `disconnect` | — | Requests that WingRDP Display end the current RDP session. |
+
+## Display → Input events
+
+Clients receive the following event once, immediately after connecting. Custom clients may safely ignore it.
+
+| `t` | Fields | Behavior |
+| --- | --- | --- |
+| `config` | `uiLanguage` (`""` / `ja` / `en`), `keyboardLayout` (`""` / `jis` / `us`) | Reports Display settings. `""` means "follow device setting". WingRDP Input saves the values and switches its UI language and keyboard layout. |
 
 ### Keyboard scan codes
 
@@ -99,6 +107,7 @@ The initial protocol version is `1`. Include `v: 1` in `hello`. The current rece
 ## Implementation references
 
 - Receiver: [`InputServer.kt`](../main-client/src/main/java/com/wingrdp/main/InputServer.kt)
+- Settings and `config` payload: [`AppSettings.kt`](../main-client/src/main/java/com/wingrdp/main/AppSettings.kt)
 - Event handling: [`MainActivity.kt`](../main-client/src/main/java/com/wingrdp/main/MainActivity.kt)
 - Built-in client and serializers: [`PadClient.kt`](../input-pad/src/main/java/com/wingrdp/pad/PadClient.kt), [`EventJson.kt`](../input-pad/src/main/java/com/wingrdp/pad/EventJson.kt)
 

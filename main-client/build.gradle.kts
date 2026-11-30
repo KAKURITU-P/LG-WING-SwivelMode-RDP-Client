@@ -7,6 +7,12 @@ val freerdpInstallRoot = providers.gradleProperty("FREERDP_INSTALL_ROOT")
     .orElse(providers.environmentVariable("FREERDP_INSTALL_ROOT"))
     .orElse("freerdp-media-install")
 
+@Suppress("UNCHECKED_CAST")
+val releaseSigning = rootProject.extra["wingrdpReleaseSigning"] as Map<String, String>
+val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !releaseSigning.getValue(it).isBlank() }
+val useDebugSigning = releaseSigning["useDebugSigning"]?.toBoolean() == true
+
 android {
     namespace = "com.wingrdp.main"
     compileSdk = 34
@@ -16,8 +22,8 @@ android {
         applicationId = "com.wingrdp.main"
         minSdk = 28
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.1.0"
+        versionCode = 9
+        versionName = "1.1.1"
     }
 
     compileOptions {
@@ -32,6 +38,17 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = rootProject.file(releaseSigning.getValue("storeFile"))
+                storePassword = releaseSigning.getValue("storePassword")
+                keyAlias = releaseSigning.getValue("keyAlias")
+                keyPassword = releaseSigning.getValue("keyPassword")
+            }
         }
     }
 
@@ -50,7 +67,21 @@ android {
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(
+                if (useDebugSigning || !hasReleaseSigning) "debug" else "release"
+            )
+        }
+    }
+}
+
+tasks.matching {
+    it.name.startsWith("assembleRelease") || it.name.startsWith("bundleRelease")
+}.configureEach {
+    doFirst {
+        if (!useDebugSigning && !hasReleaseSigning) {
+            throw GradleException(
+                "Release signing is not configured. Set WINGRDP_RELEASE_* in local.properties."
+            )
         }
     }
 }
@@ -58,5 +89,6 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("androidx.security:security-crypto:1.1.0")
 }

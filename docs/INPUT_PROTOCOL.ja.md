@@ -18,7 +18,7 @@ English version: [INPUT_PROTOCOL.md](INPUT_PROTOCOL.md)
 - 通信: Androidのループバックを使うTCP、`127.0.0.1:3390`
 - 文字コード: UTF-8のJSON。1行に1イベント（末尾に `\n`）
 - 最初に `hello` イベントを送ります。現在のサーバーが利用するのは `displayTouch` です。それ以外のhelloフィールドは情報用です。
-- 現在のサーバーはプロトコル応答を返しません。TCP接続に成功しても、RDPセッションが準備済みとは限りません。
+- サーバーは接続直後に `config` イベントを1回送ります。それ以外のプロトコル応答はありません。TCP接続に成功しても、RDPセッションが準備済みとは限りません。
 - 未接続中のイベントはWingRDP Display側で保存されません。切断後は再接続して、もう一度 `hello` を送ってください。
 
 送信例:
@@ -45,6 +45,14 @@ English version: [INPUT_PROTOCOL.md](INPUT_PROTOCOL.md)
 | `scroll` | `dx`, `dy` 整数 | 横・縦スクロールを送ります。0はその軸の移動なし、符号は方向、絶対値はホイール量です。 |
 | `display_touch` | `enabled` 真偽値 | メイン画面のタップによるクリックを有効・無効にします。 |
 | `disconnect` | — | WingRDP DisplayにRDPセッションの切断を要求します。 |
+
+## Display → Input のイベント
+
+クライアントは接続直後に以下のイベントを1回受け取ります。自作クライアントは無視しても動作します。
+
+| `t` | フィールド | 動作 |
+| --- | --- | --- |
+| `config` | `uiLanguage`（`""` / `ja` / `en`）、`keyboardLayout`（`""` / `jis` / `us`） | Display の詳細設定を通知します。`""` は端末設定に従うことを意味します。WingRDP Input は値を保存し、表示言語とキーボード配列を切り替えます。 |
 
 ### キーボードのスキャンコード
 
@@ -99,6 +107,7 @@ WingRDP DisplayでRDP接続した状態で **WingRDP Input Sample** を起動し
 ## 実装箇所
 
 - 受信サーバー: [`InputServer.kt`](../main-client/src/main/java/com/wingrdp/main/InputServer.kt)
+- 詳細設定と `config` の内容: [`AppSettings.kt`](../main-client/src/main/java/com/wingrdp/main/AppSettings.kt)
 - イベント処理: [`MainActivity.kt`](../main-client/src/main/java/com/wingrdp/main/MainActivity.kt)
 - 同梱クライアントとシリアライザー: [`PadClient.kt`](../input-pad/src/main/java/com/wingrdp/pad/PadClient.kt)、[`EventJson.kt`](../input-pad/src/main/java/com/wingrdp/pad/EventJson.kt)
 

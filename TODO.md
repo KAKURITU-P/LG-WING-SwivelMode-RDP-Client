@@ -10,8 +10,9 @@
 - **LG Wing 以外の端末は動作想定外**（Display 4 = 1080x1240 固定前提）
 - **WingRDP (input) はセカンドスクリーンに表示されていないと動作しない**
   （メイン画面に表示されると入力が RDP に届かない。誤配置時は自動で再配置される）
-- リリース済み: [v1.0.1](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.0.1)
-  （手動更新確認、日英操作マニュアル、APK 2つ添付）
+- リリース済み: [v1.1.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.1.0)
+  （JIS/US 配列切替、更新確認、日英操作マニュアル、APK 2つ添付）
+- 公開予定: v1.1.1（旧 debug 鍵で署名する bridge リリース）→ v1.2.0（正規鍵へ移行）
 
 ## 環境
 
@@ -54,6 +55,10 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - v1.0.1 リリース（更新確認、操作マニュアル、APK 2つ添付）
 - スイベル案内画像、Fn トグル UI 崩れ修正、切断時クラッシュ修正
 - LICENSE（Apache 2.0）、README（クロスビルド手順込み）、リリース v0.1.0
+- Disp に詳細設定（表示言語 / キーボード配列 / 自動起動する入力アプリ）を追加し、`config` イベントで Input へ通知
+- 自作 Input をインストール済みアプリから選んで自動起動可能に（未選択時は WingRDP Input にフォールバック）
+- 接続先プリセットと詳細設定のバックアップ書き出し／読み込みを追加（パスワード込み／なしを選択可）
+- 専用リリース鍵（JKS / RSA 3072）を生成し、署名情報を `local.properties` に分離（bridge ビルドは `WINGRDP_USE_DEBUG_SIGNING=true`）
 
 ## 残タスク（Phase 4）
 
@@ -67,6 +72,9 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [ ] I ビーム切替（POINTER_CACHED 再表示が環境によって効かないことがある）
 - [x] リリース用 release ビルド設定（FreeRDP install prefix を Gradle property 化）
 - [x] v1.0.1 Release 作成、APK 2つを添付
+- [ ] v1.1.1（bridge / 旧 debug 鍵）を公開 → ユーザーがバックアップを書き出してアンインストール → v1.2.0（正規鍵）を公開（手順は [RELEASE_NOTICE.md](RELEASE_NOTICE.md)）
+- [ ] v1.2.0 公開前に `versionCode` / `versionName` を 10 / 1.2.0 へ更新
+- [ ] Input 側の振動 / Dispタッチ設定もバックアップ対象にするか判断（現状は Display のプリセットと詳細設定のみ）
 
 ## 開発中のハマりどころ（再発注意）
 

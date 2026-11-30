@@ -21,6 +21,10 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var infoView: TextView
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

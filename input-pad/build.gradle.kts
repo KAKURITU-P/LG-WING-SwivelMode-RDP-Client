@@ -3,6 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+@Suppress("UNCHECKED_CAST")
+val releaseSigning = rootProject.extra["wingrdpReleaseSigning"] as Map<String, String>
+val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !releaseSigning.getValue(it).isBlank() }
+val useDebugSigning = releaseSigning["useDebugSigning"]?.toBoolean() == true
+
 android {
     namespace = "com.wingrdp.pad"
     compileSdk = 34
@@ -11,8 +17,8 @@ android {
         applicationId = "com.wingrdp.pad"
         minSdk = 28
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.1.0"
+        versionCode = 9
+        versionName = "1.1.1"
     }
 
     compileOptions {
@@ -23,9 +29,34 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = rootProject.file(releaseSigning.getValue("storeFile"))
+                storePassword = releaseSigning.getValue("storePassword")
+                keyAlias = releaseSigning.getValue("keyAlias")
+                keyPassword = releaseSigning.getValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(
+                if (useDebugSigning || !hasReleaseSigning) "debug" else "release"
+            )
+        }
+    }
+}
+
+tasks.matching {
+    it.name.startsWith("assembleRelease") || it.name.startsWith("bundleRelease")
+}.configureEach {
+    doFirst {
+        if (!useDebugSigning && !hasReleaseSigning) {
+            throw GradleException(
+                "Release signing is not configured. Set WINGRDP_RELEASE_* in local.properties."
+            )
         }
     }
 }

@@ -4,7 +4,7 @@ An RDP client for the LG Wing in swivel mode. It shows your Windows PC on the ma
 
 Latest release: [V1.1.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/latest)
 
-The app follows the device language. Japanese devices show Japanese; other languages fall back to English.
+Display language and keyboard layout (JIS / US) can be changed in **Settings** in the Display app. By default they follow the device setting: Japanese devices get Japanese + JIS, all others get English + US.
 
 ## Install
 
@@ -14,14 +14,32 @@ The app follows the device language. Japanese devices show Japanese; other langu
 
 This app expects the LG Wing secondary display.
 
+> **Important (signing key change)**: New releases are signed with a different key than the old debug builds. In-place updates are not possible: existing users must **uninstall both WingRDP (Display) and WingRDP (Input)** before installing the new APKs. Uninstalling removes saved presets and settings, so write them down first.
+
 ## Connect
 
 1. Open **WingRDP (Display)**.
 2. Select a saved connection from **Connection presets**, or enter the host name/IP address, username, and password.
 3. To save a connection, enter a preset name and tap **Save connection**. Credentials are stored in encrypted storage on the phone.
-4. Tap **Connect**. The RDP connection starts when the phone is swivelled, then **WingRDP (Input)** opens on the lower display.
+4. Tap **Connect**. The RDP connection starts once the lower display is detected, then the input app selected in **Settings** opens there (**WingRDP (Input)** when nothing is selected).
 
 Enable Remote Desktop on the Windows PC and make sure the phone can reach it over the same LAN or a VPN.
+
+## Settings
+
+Open **Settings** in the Display app to change:
+
+- **Display language**: follow device / Japanese / English
+- **Keyboard layout**: follow device / JIS / US
+- **Auto-launch input app**: pick any installed app; the default launches WingRDP Input
+
+Language and layout are pushed to the input client with a `config` event. Reconnect the input app to apply changes (WingRDP Input reconnects when you leave Settings). A custom input app can be auto-launched on the lower display or started manually.
+
+## Backup
+
+Use **Export backup** in Display to save connection presets and Display settings to a JSON file. You can choose whether to include passwords (an included backup contains plain-text credentials, so store it safely). Use **Import backup** to restore them.
+
+See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving to the release-key build.
 
 ## Controls
 
@@ -31,7 +49,7 @@ Enable Remote Desktop on the Windows PC and make sure the phone can reach it ove
 - Tap `?123` for symbols; tap `ABC` to return to letters.
 - Tap `Fn` for F1–F12, arrow keys, Home/End, Page Up/Down, and other editing keys.
 - Long-press a key to type the faint symbol shown in its upper-left corner.
-- The Japanese input key is labeled `JPN` in English.
+- Choose JIS, US, or follow the device setting in Display **Settings**.
 
 ### Touchpad
 
@@ -57,14 +75,14 @@ Tap **Check for updates** in the Display app. If a newer release is available, t
 - **Input opens on the main display**: Move it to the lower display, or reopen WingRDP Input from the app list while the phone is in swivel mode.
 - **No secondary display is found**: Put the LG Wing in swivel mode, then reopen the Display app.
 - **Cannot connect to the PC**: Check Remote Desktop settings, the host/IP, username and password, Windows Firewall, and LAN/VPN connectivity.
-- **APK update fails**: Use APKs from the official release and update both apps. Moving to APKs signed with a different key requires uninstalling the existing apps first.
+- **APK update fails (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`)**: The signing key changed. Uninstall both Display and Input, then install the new APKs. Presets and settings are removed.
 
 ## Notes
 
 - MediaCodec hardware-decodes H.264 when the server negotiates and sends H.264. Audio uses FreeRDP OpenSL ES.
 - The negotiated codec depends on the RDP server.
 - Developer and build instructions are in [BUILDING.md](BUILDING.md).
-- To build a custom Input app, see the [input protocol specification and Kotlin sample](docs/INPUT_PROTOCOL.md). Launch your app separately; it connects to Display directly.
+- To build a custom Input app, see the [input protocol specification and Kotlin sample](docs/INPUT_PROTOCOL.md). Select it as the auto-launch app in Settings, or launch it manually; it connects to Display directly.
 
 ## Open-source licenses
 

@@ -36,7 +36,38 @@ The application builds `libwingrdp.so` through CMake. Its FreeRDP CMake targets 
 
 ## Release signing
 
-Both release variants currently use the developer machine's Android debug keystore. Keep that key to publish in-place updates. For a wider distribution, configure and securely back up a dedicated release keystore before publishing.
+There are two signing modes. Both Display and Input must use the same one.
+
+### Bridge release (v1.1.1, old debug key)
+
+Users on v1.0.x / v1.1.0 must first receive a build signed with **the same `~/.android/debug.keystore` they already have**, so that they can update in place and export a backup. Set the flag and build:
+
+```powershell
+./gradlew.bat "-PWINGRDP_USE_DEBUG_SIGNING=true" assembleRelease
+```
+
+Alternatively add `WINGRDP_USE_DEBUG_SIGNING=true` to `local.properties`. Do not regenerate the debug keystore.
+
+### Release key (v1.2.0 and later)
+
+Generate a dedicated key once, then keep the keystore and passwords safe:
+
+```powershell
+keytool -genkeypair -v -storetype JKS -keystore keystore/wingrdp-release.jks `
+  -alias wingrdp -keyalg RSA -keysize 3072 -validity 10000 `
+  -dname "CN=WingRDP, OU=Development, O=KAKURITU-P, C=JP"
+```
+
+Put the credentials in `local.properties` (gitignored; the keystore directory is gitignored too):
+
+```properties
+WINGRDP_RELEASE_STORE_FILE=keystore/wingrdp-release.jks
+WINGRDP_RELEASE_STORE_PASSWORD=...
+WINGRDP_RELEASE_KEY_ALIAS=wingrdp
+WINGRDP_RELEASE_KEY_PASSWORD=...
+```
+
+Remove `WINGRDP_USE_DEBUG_SIGNING` (or set it to `false`) and run `./gradlew.bat assembleRelease`. Changing the signing key means users must uninstall and reinstall both apps; see [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration instructions. Losing the keystore makes future updates impossible, so back it up together with `local.properties`.
 
 ## Cross-building FreeRDP
 

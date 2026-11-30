@@ -1,5 +1,6 @@
 package com.wingrdp.pad
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -9,6 +10,7 @@ import android.view.WindowInsetsController
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONObject
 
 /**
  * セカンド画面に表示される入力パッド本体。
@@ -25,6 +27,10 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
     private var hapticsEnabled = true
     private var displayTouchEnabled = true
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         android.util.Log.d("WingPad", "PadActivity onCreate displayId=${display?.displayId}")
@@ -36,19 +42,23 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             .getBoolean(KEY_DISPLAY_TOUCH, true)
         buildUi()
 
-        client = PadClient(initialDisplayTouchEnabled = displayTouchEnabled) { state ->
-            runOnUiThread {
-                val stateText = getString(
-                    when (state) {
-                        PadClient.ConnectionState.CONNECTING -> R.string.status_connecting
-                        PadClient.ConnectionState.CONNECTED -> R.string.status_connected
-                        PadClient.ConnectionState.RETRYING -> R.string.status_retrying
-                    }
-                )
-                statusView.text = getString(R.string.status_display_state, displayIdLabel, stateText)
-                android.util.Log.d("WingPad", "state=$state")
-            }
-        }
+        client = PadClient(
+            initialDisplayTouchEnabled = displayTouchEnabled,
+            onState = { state ->
+                runOnUiThread {
+                    val stateText = getString(
+                        when (state) {
+                            PadClient.ConnectionState.CONNECTING -> R.string.status_connecting
+                            PadClient.ConnectionState.CONNECTED -> R.string.status_connected
+                            PadClient.ConnectionState.RETRYING -> R.string.status_retrying
+                        }
+                    )
+                    statusView.text = getString(R.string.status_display_state, displayIdLabel, stateText)
+                    android.util.Log.d("WingPad", "state=$state")
+                }
+            },
+            onConfig = { json -> applyConfig(json) },
+        )
         client.start()
     }
 
@@ -120,6 +130,8 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         keyboard = KeyboardView(this).apply {
             listener = this@PadActivity
             isHapticFeedbackEnabled = hapticsEnabled
+            keyboardLayout = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString(KEY_KEYBOARD_LAYOUT, "") ?: ""
         }
         touchpad = TouchPadView(this).apply {
             listener = this@PadActivity
@@ -208,6 +220,28 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         super.onDestroy()
     }
 
+    /** Applies language and layout from Display. Haptics/display touch stay local. */
+    private fun applyConfig(json: String) {
+        try {
+            val event = JSONObject(json)
+            if (event.optString("t") != "config") return
+            val language = event.optString("uiLanguage", LocaleHelper.FOLLOW_SYSTEM)
+            val layout = event.optString("keyboardLayout", "")
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val languageChanged = language != LocaleHelper.uiLanguage(this)
+            prefs.edit()
+                .putString(LocaleHelper.KEY_UI_LANGUAGE, language)
+                .putString(KEY_KEYBOARD_LAYOUT, layout)
+                .apply()
+            runOnUiThread {
+                keyboard.keyboardLayout = layout
+                if (languageChanged) recreate()
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("WingPad", "config parse: ${e.message}")
+        }
+    }
+
     // ---- KeyboardView.Listener ----
 
     override fun onKey(scancode: Int, mods: Mods, ext: Boolean) {
@@ -245,5 +279,6 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         private const val PREFS = "wingrdp_pad_settings"
         private const val KEY_HAPTICS = "haptics_enabled"
         private const val KEY_DISPLAY_TOUCH = "display_touch_enabled"
+        private const val KEY_KEYBOARD_LAYOUT = "keyboard_layout"
     }
 }

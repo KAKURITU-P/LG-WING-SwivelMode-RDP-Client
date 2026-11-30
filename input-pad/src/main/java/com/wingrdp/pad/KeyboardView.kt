@@ -84,8 +84,19 @@ class KeyboardView @JvmOverloads constructor(
         textAlign = Paint.Align.LEFT
     }
 
+    /** "jis" / "us" override the device locale; "" follows the device setting. */
+    var keyboardLayout: String = ""
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     private val isJapaneseLayout: Boolean
-        get() = context.resources.configuration.locales[0].language == "ja"
+        get() = when (keyboardLayout) {
+            "jis" -> true
+            "us" -> false
+            else -> context.resources.configuration.locales[0].language == "ja"
+        }
     private val rows get() = KeyLayout.rows(fnMode, symbolMode, isJapaneseLayout)
     private var capsLockOn = false
 
@@ -137,10 +148,8 @@ class KeyboardView @JvmOverloads constructor(
                     }
                 }
                 // ラベルがキー幅を超える場合のみ縮小（下限あり、サイズの統一感を保つ）
-                val keyLabel = if (
-                    key.scancode == 0x29 &&
-                    context.resources.configuration.locales[0].language != "ja"
-                ) "JPN" else key.label
+                // 0x29 は JIS では半角/全角、US ではバッククォートなので上書きしない
+                val keyLabel = key.label
                 labelPaint.textSize = LABEL_BASE_SIZE
                 val tw = labelPaint.measureText(keyLabel)
                 val maxW = kw - 10f

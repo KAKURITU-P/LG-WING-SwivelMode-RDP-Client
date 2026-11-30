@@ -1,20 +1,22 @@
 package com.wingrdp.main
 
 import java.io.BufferedReader
+import java.io.BufferedWriter
 import java.io.InputStreamReader
+import java.io.OutputStreamWriter
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import kotlin.concurrent.thread
 
 /**
- * パッドアプリ (WingPad) からの入力イベントを受信するローカル TCP サーバー。
- * ループバック (127.0.0.1) のみで待ち受け、単一クライアントを受け付ける。
- * プロトコル: 行区切り JSON。
+ * Local TCP server that receives input events from WingRDP Input (or a custom
+ * client) and pushes display-side settings back to it.
  */
 class InputServer(
     private val port: Int = PORT,
     private val listener: Listener,
+    private val configProvider: () -> String,
 ) {
     interface Listener {
         fun onListening()
@@ -28,18 +30,21 @@ class InputServer(
     private var running = false
 
     private var serverSocket: ServerSocket? = null
+    private val writeLock = Any()
+
+    @Volatile
+    private var clientWriter: BufferedWriter? = null
 
     fun start() {
         if (running) return
         running = true
         thread(name = "input-server") {
             try {
-                // backlog 1: 2つ目以降の接続は待たせない（単一クライアント運用）
+                // backlog 1: only one client is supported at a time.
                 serverSocket = ServerSocket(port, 1, InetAddress.getByName("127.0.0.1"))
                 listener.onListening()
                 while (running) {
                     val socket = serverSocket!!.accept()
-                    // 既存接続が生きている場合は新しい接続を即切断（旧クライアント優先）
                     handle(socket)
                 }
             } catch (e: Exception) {
@@ -48,13 +53,34 @@ class InputServer(
         }
     }
 
+    /** Sends one JSON line to the connected client; no-op when nobody is connected. */
+    fun send(json: String) {
+        synchronized(writeLock) {
+            try {
+                clientWriter?.let { writer ->
+                    writer.write(json)
+                    writer.newLine()
+                    writer.flush()
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("WingRDP", "config send failed: ${e.message}")
+            }
+        }
+    }
+
     private fun handle(socket: Socket) {
         try {
             socket.use { s ->
-                // セキュリティ: ループバック以外からの接続は弾く
+                // Security: reject anything that is not loopback.
                 if (!s.inetAddress.isLoopbackAddress) return
+                val writer = BufferedWriter(
+                    OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8)
+                )
+                synchronized(writeLock) { clientWriter = writer }
                 listener.onClientConnected()
-                BufferedReader(InputStreamReader(s.getInputStream())).use { reader ->
+                // Push the current settings right after the client says hello.
+                send(configProvider())
+                BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8)).use { reader ->
                     while (running) {
                         val line = reader.readLine() ?: break
                         if (line.isNotBlank()) listener.onEvent(line.trim())
@@ -62,9 +88,9 @@ class InputServer(
                 }
             }
         } catch (e: Exception) {
-            // クライアント切断は正常系。ループは続行して次の接続を待つ
             android.util.Log.e("WingRDP", "handle error: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
+            synchronized(writeLock) { clientWriter = null }
             listener.onClientDisconnected()
         }
     }
@@ -75,6 +101,7 @@ class InputServer(
             serverSocket?.close()
         } catch (_: Exception) {
         }
+        synchronized(writeLock) { clientWriter = null }
     }
 
     companion object {

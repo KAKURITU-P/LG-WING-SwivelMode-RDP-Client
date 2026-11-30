@@ -10,3 +10,6 @@ _screen.png
 
 # Local connection profiles may contain credentials
 /conn.json
+
+# Release signing key and its passwords (never commit)
+/keystore/
