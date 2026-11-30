@@ -25,6 +25,11 @@
 - 署名鍵を専用のリリース鍵に変更しました。既存アプリとは上書き更新できないため、必ず上記の移行手順をお願いします
 - バックアップファイルがあれば、インストール後に「詳細設定」の「バックアップを読み込む」で復元できます
 
+### v1.2.1（v1.2.0 から上書き更新可）
+
+- Win+D / Alt+Tab など一回きりのシステムキー操作の後も修飾キーが固定されたままになる問題を修正しました（Shift / Alt / Win は次のキー入力後に自動解除。Ctrl は固定維持）
+- US 配列の改善: O/P に残っていた JIS 用の `{` / `}` ヒントを削除し、`[` / `]` / `\` に正しいシフト記号（`{` / `}` / `|`）を追加。`:` `"` `<` `>` `?` を長押しで入力可能にし、記号レイヤーの重複を解消しました
+
 ## English
 
 ### v1.1.1 (bridge release / signed with the old debug key)
@@ -48,3 +53,8 @@
 
 - The app is now signed with a dedicated release key. In-place updates from older APKs are not possible; follow the steps above.
 - If you have a backup file, restore it with **Settings → Import backup** after installing.
+
+### v1.2.1 (in-place update from v1.2.0)
+
+- Fixed one-shot system key combos (e.g. Win+D / Alt+Tab) leaving modifiers latched: Shift / Alt / Win now unlatch after the next key, while Ctrl stays latched.
+- US layout improvements: removed JIS-specific `{` / `}` hints from O/P, added correct shifted symbols to `[` / `]` / `\` (`{` / `}` / `|`), enabled long-press for `:` `"` `<` `>` `?`, and removed duplicate symbols from the symbol layer.

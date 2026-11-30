@@ -50,7 +50,7 @@ See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving t
 - Tap `?123` for symbols; tap `ABC` to return to letters.
 - Tap `Fn` for F1–F12, arrow keys, Home/End, Page Up/Down, and other editing keys.
 - Long-press a key to type the faint symbol shown in its upper-left corner.
-- Tap Ctrl / Alt / Shift / Win to latch a modifier; tap it again to send that key alone and unlatch it. Shift and Win unlatch automatically after the next key (e.g. Win+D). Ctrl and Alt stay latched, so tap them again when finished.
+- Tap Ctrl / Alt / Shift / Win to latch a modifier; tap it again to send that key alone and unlatch it. Shift / Alt / Win unlatch automatically after the next key (e.g. Win+D or Alt+Tab). Ctrl stays latched, so tap it again when finished.
 - `Fn` and `?123` / `ABC` are exclusive layer switches; only one can be active at a time.
 - Choose JIS, US, or follow the device setting in Display **Settings**.
 

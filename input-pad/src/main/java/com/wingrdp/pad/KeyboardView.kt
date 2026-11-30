@@ -16,7 +16,7 @@ import android.view.View
 /**
  * 自前描画の JIS キーボード。
  * - 修飾キー (Ctrl/Shift/Alt/Win) は sticky トグル: タップで固定、通常キー押下で解除
- *   （Shift と Win は通常キー押下で自動解除。Ctrl/Alt は複合操作のため維持）
+ *   （Shift/Alt/Win は通常キー押下で自動解除。Ctrl は複合操作のため維持）
  * - Fn トグルでファンクション/編集キー レイヤーに切替
  * - 押しっぱなしでキーリピート
  * - 指を滑らせて隣キーへ移動可能
@@ -266,6 +266,7 @@ class KeyboardView @JvmOverloads constructor(
             key.unicodeCodePoint != null -> {
                 listener?.onUnicode(key.unicodeCodePoint)
                 mods.shift = false
+                mods.alt = false
                 mods.win = false
             }
             key.scancode >= 0 -> {
@@ -278,11 +279,12 @@ class KeyboardView @JvmOverloads constructor(
                 )
                 listener?.onKey(key.scancode, sendMods, ext)
                 if (key.scancode == CAPS_LOCK_SCANCODE) capsLockOn = !capsLockOn
-                // スマホ IME 風: 通常キーを打った後は Shift と Win を自動解除
-                // Win+D / Win+E 等は一回きりの操作なので、押しっぱなしにすると
-                // 次のキーにも Win が付いてしまう。Ctrl/Alt は Ctrl+C 等の
+                // スマホ IME 風: 通常キーを打った後は Shift/Alt/Win を自動解除
+                // Win+D / Alt+Tab 等は一回きりの操作なので、押しっぱなしにすると
+                // 次のキーにも修飾キーが付いてしまう。Ctrl は Ctrl+C 等の
                 // 連続操作を可能にするため維持する。
                 mods.shift = false
+                mods.alt = false
                 mods.win = false
             }
         }
@@ -326,8 +328,9 @@ class KeyboardView @JvmOverloads constructor(
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 symFired = true
                 listener?.onKey(symSc, Mods(shift = symShift), ext)
-                // 長押し記号も通常キー入力と同じく Shift/Win を自動解除する
+                // 長押し記号も通常キー入力と同じく Shift/Alt/Win を自動解除する
                 mods.shift = false
+                mods.alt = false
                 mods.win = false
                 invalidate()
             }

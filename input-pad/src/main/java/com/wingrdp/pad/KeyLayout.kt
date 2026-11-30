@@ -140,9 +140,11 @@ object KeyLayout {
         KeyDef("E", 0x12, 0.95f), KeyDef("R", 0x13, 0.95f),
         KeyDef("T", 0x14, 0.95f), KeyDef("Y", 0x15, 0.95f),
         KeyDef("U", 0x16, 0.95f), KeyDef("I", 0x17, 0.95f),
-        KeyDef("O", 0x18, 0.95f, symLabel = "{", symSc = 0x1A, symShift = true),
-        KeyDef("P", 0x19, 0.95f, symLabel = "}", symSc = 0x1B, symShift = true),
-        KeyDef("[", 0x1A, 0.8f), KeyDef("]", 0x1B, 0.8f), KeyDef("\\", 0x2B, 0.8f),
+        // JIS の O/P ヒント ({/}) を外し、US の [ ] \ に正しいシフト記号を割り当てる
+        KeyDef("O", 0x18, 0.95f), KeyDef("P", 0x19, 0.95f),
+        KeyDef("[", 0x1A, 0.8f, symLabel = "{", symSc = 0x1A, symShift = true),
+        KeyDef("]", 0x1B, 0.8f, symLabel = "}", symSc = 0x1B, symShift = true),
+        KeyDef("\\", 0x2B, 0.8f, symLabel = "|", symSc = 0x2B, symShift = true),
     )
 
     private val rowAUs = listOf(
@@ -151,7 +153,9 @@ object KeyLayout {
         KeyDef("D", 0x20, 0.9f), KeyDef("F", 0x21, 0.9f),
         KeyDef("G", 0x22, 0.9f), KeyDef("H", 0x23, 0.9f),
         KeyDef("J", 0x24, 0.9f), KeyDef("K", 0x25, 0.9f),
-        KeyDef("L", 0x26, 0.9f), KeyDef(";", 0x27, 0.85f), KeyDef("'", 0x28, 0.85f),
+        KeyDef("L", 0x26, 0.9f),
+        KeyDef(";", 0x27, 0.85f, symLabel = ":", symSc = 0x27, symShift = true),
+        KeyDef("'", 0x28, 0.85f, symLabel = "\"", symSc = 0x28, symShift = true),
         KeyDef("", -1, 0.4f),
     )
 
@@ -160,7 +164,9 @@ object KeyLayout {
         KeyDef("Z", 0x2C, 0.9f), KeyDef("X", 0x2D, 0.9f),
         KeyDef("C", 0x2E, 0.9f), KeyDef("V", 0x2F, 0.9f),
         KeyDef("B", 0x30, 0.9f), KeyDef("N", 0x31, 0.9f), KeyDef("M", 0x32, 0.9f),
-        KeyDef(",", 0x33, 0.75f), KeyDef(".", 0x34, 0.75f), KeyDef("/", 0x35, 0.75f),
+        KeyDef(",", 0x33, 0.75f, symLabel = "<", symSc = 0x33, symShift = true),
+        KeyDef(".", 0x34, 0.75f, symLabel = ">", symSc = 0x34, symShift = true),
+        KeyDef("/", 0x35, 0.75f, symLabel = "?", symSc = 0x35, symShift = true),
         KeyDef("BS", 0x0E, 1.1f),
     )
 
@@ -223,8 +229,8 @@ object KeyLayout {
     )
 
     private val symbolRowZUs = listOf(
+        // : と " は Q 行にあるため重複を削除（記号レイヤー内で同じ記号が出ないようにする）
         symbol(",", 0x33), symbol(".", 0x34), symbol("/", 0x35),
-        symbol(":", 0x27, true), symbol("\"", 0x28, true),
         symbol("<", 0x33, true), symbol(">", 0x34, true), symbol("?", 0x35, true),
         KeyDef("BS", 0x0E, 1.45f),
     )
