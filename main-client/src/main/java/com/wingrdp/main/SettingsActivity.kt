@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.FrameLayout
@@ -156,11 +157,36 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun spinner(entries: List<String>, selected: Int) = Spinner(this).apply {
-        adapter = ArrayAdapter(
+        // 既定の ArrayAdapter は黒文字のため、ダーク背景でも読める色に上書きする
+        adapter = object : ArrayAdapter<String>(
             this@SettingsActivity,
             android.R.layout.simple_spinner_item,
             entries,
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        ) {
+            init {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+
+            override fun getView(
+                position: Int,
+                convertView: View?,
+                parent: ViewGroup,
+            ): View = (super.getView(position, convertView, parent) as TextView).apply {
+                textSize = 14f
+                setTextColor(Color.parseColor("#F1F5F9"))
+                setPadding(dp(4), dp(8), dp(28), dp(8))
+            }
+
+            override fun getDropDownView(
+                position: Int,
+                convertView: View?,
+                parent: ViewGroup,
+            ): View = (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                setBackgroundColor(Color.parseColor("#202B36"))
+                setTextColor(Color.parseColor("#F1F5F9"))
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+            }
+        }
         setSelection(selected)
     }
 

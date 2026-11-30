@@ -192,6 +192,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         button.text = getString(
             if (hapticsEnabled) R.string.haptics_on else R.string.haptics_off
         )
+        button.setTextColor(Color.WHITE)
         button.setBackgroundColor(
             if (hapticsEnabled) Color.parseColor("#5E81AC") else Color.parseColor("#2E3440")
         )
@@ -210,6 +211,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         displayTouchButton.text = getString(
             if (displayTouchEnabled) R.string.display_touch_on else R.string.display_touch_off
         )
+        displayTouchButton.setTextColor(Color.WHITE)
         displayTouchButton.setBackgroundColor(
             if (displayTouchEnabled) Color.parseColor("#5E81AC") else Color.parseColor("#2E3440")
         )
