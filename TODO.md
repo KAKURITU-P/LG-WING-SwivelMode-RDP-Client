@@ -73,7 +73,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] リリース用 release ビルド設定（FreeRDP install prefix を Gradle property 化）
 - [x] v1.0.1 Release 作成、APK 2つを添付
 - [x] v1.1.1（bridge / 旧 debug 鍵）を公開（[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.1.1)）
-- [ ] ユーザーがバックアップを書き出してアンインストール → v1.2.0（正規鍵）を公開（手順は [RELEASE_NOTICE.md](RELEASE_NOTICE.md)）
+- [x] v1.2.0（正規鍵）を公開（[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.0)／移行手順は [RELEASE_NOTICE.md](RELEASE_NOTICE.md)）
 - [x] `versionCode` / `versionName` を 10 / 1.2.0 へ更新
 - [ ] Input 側の振動 / Dispタッチ設定もバックアップ対象にするか判断（現状は Display のプリセットと詳細設定のみ）
 
