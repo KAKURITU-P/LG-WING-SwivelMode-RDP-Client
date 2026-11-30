@@ -175,12 +175,17 @@ class SettingsActivity : AppCompatActivity() {
                 AppSettings.setInputPackage(this@SettingsActivity, app.packageName)
                 AppSettings.setInputActivity(this@SettingsActivity, app.activityName)
             }
+            Toast.makeText(applicationContext, R.string.settings_saved, Toast.LENGTH_SHORT).show()
             setResult(RESULT_OK)
             finish()
         })
 
-        // 横画面やソフトキーボード表示時でも全項目に到達できるようスクロール可能にする
+        // 横画面やソフトキーボード表示時でも全項目に到達できるようスクロール可能にする。
+        // 縦画面で中身より高さが余ると ScrollView の背景（Theme.Light の白）が
+        // 見えてしまうため、背景を root と同じ暗色にして全領域を埋める。
         setContentView(ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#101418"))
+            isFillViewport = true
             addView(root, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,

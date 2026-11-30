@@ -61,7 +61,8 @@
     <string name="settings_input_app">Auto-launch input app</string>
     <string name="settings_input_default">WingRDP Input (default)</string>
     <string name="settings_input_hint">Select an installed app to open on the lower display. To use a custom input client with the default selected, launch it manually.</string>
-    <string name="settings_save">Save settings</string>
+    <string name="settings_save">Save settings &amp; return</string>
+    <string name="settings_saved">Settings saved</string>
     <string name="settings_backup">Backup</string>
     <string name="cancel">Cancel</string>
     <string name="backup_export">Export backup</string>

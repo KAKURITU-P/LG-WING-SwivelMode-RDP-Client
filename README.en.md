@@ -34,6 +34,8 @@ Open **Settings** in the Display app to change:
 - **Auto-launch input app**: pick any installed app; the default launches WingRDP Input
 - **Backup**: export/import connection presets and the settings above as JSON
 
+Press **Save settings & return** to save and go back to the connection screen.
+
 Language and layout are pushed to the input client with a `config` event. Reconnect the input app to apply changes (WingRDP Input reconnects when you leave Settings). A custom input app can be auto-launched on the lower display or started manually.
 
 ## Backup

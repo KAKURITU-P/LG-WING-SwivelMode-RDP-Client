@@ -30,6 +30,11 @@
 - Win+D / Alt+Tab など一回きりのシステムキー操作の後も修飾キーが固定されたままになる問題を修正しました（Shift / Alt / Win は次のキー入力後に自動解除。Ctrl は固定維持）
 - US 配列の改善: O/P に残っていた JIS 用の `{` / `}` ヒントを削除し、`[` / `]` / `\` に正しいシフト記号（`{` / `}` / `|`）を追加。`:` `"` `<` `>` `?` を長押しで入力可能にし、記号レイヤーの重複を解消しました
 
+### v1.2.2（v1.2.1 から上書き更新可）
+
+- 縦画面の「詳細設定」で、項目の下に白い空白が表示される問題を修正しました（ScrollView の背景を暗色に統一）
+- 「設定を保存」ボタンを「設定を保存して戻る」に変更し、保存時にトーストを表示するようにしました
+
 ## English
 
 ### v1.1.1 (bridge release / signed with the old debug key)
@@ -58,3 +63,8 @@
 
 - Fixed one-shot system key combos (e.g. Win+D / Alt+Tab) leaving modifiers latched: Shift / Alt / Win now unlatch after the next key, while Ctrl stays latched.
 - US layout improvements: removed JIS-specific `{` / `}` hints from O/P, added correct shifted symbols to `[` / `]` / `\` (`{` / `}` / `|`), enabled long-press for `:` `"` `<` `>` `?`, and removed duplicate symbols from the symbol layer.
+
+### v1.2.2 (in-place update from v1.2.1)
+
+- Fixed a white blank area below the settings items in portrait mode by giving the ScrollView the same dark background and filling the viewport.
+- Renamed **Save settings** to **Save settings & return** and added a save confirmation toast.
