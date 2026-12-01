@@ -88,6 +88,22 @@ If you exported without passwords, enter them again in the connection form after
 - Fixed the white blank area below Settings items in portrait mode by matching the ScrollView background and filling the viewport.
 - Renamed **Save settings** to **Save settings & return** and added a confirmation toast. Saving still returns to the connection screen.
 
+## v1.2.6 — v1.2.5 から上書き更新可 / In-place update from v1.2.5（同じ正規鍵 / same release key）
+
+### 日本語
+
+- Android 10（API 29）で Input が起動時にクラッシュする問題を修正しました。Activity.display は API 30 以降のみのため、Android 10 では windowManager.defaultDisplay を使う互換処理に切り替えました。
+- Input のタッチパッド左端16%を左クリック領域にし、押したまま別指を動かすと左ドラッグできるようにしました。クリック指の微小なブレは 10dp のデッドゾーンで抑えます。
+- タッチパッドのガイド円を元のサイズ・位置・テキストに戻しました。
+- Display のアプリ追加画面で、Android 11 以降にランチャーアプリが一部しか表示されない問題を修正しました。
+
+### English
+
+- Fixed Input crashing on startup on Android 10 (API 29). Activity.display is API 30+, so the app now uses windowManager.defaultDisplay on Android 10.
+- Made the leftmost 16% of the Input trackpad a left-click strip. Holding it while moving another finger performs a left drag; a 10dp dead zone filters small movements of the click finger.
+- Restored the original trackpad guide circle size, position, and label.
+- Fixed the Add input app picker showing only a subset of launcher apps on Android 11 and later.
+
 ## v1.2.5 — v1.2.4 から上書き更新可 / In-place update from v1.2.4（同じ正規鍵 / same release key）
 
 ### 日本語

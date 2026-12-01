@@ -79,6 +79,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] v1.2.3（host:port / DOMAIN\user / 解像度 / ライト・ダークテーマ、設定 UI 整理、Obtainium 対応）を公開（`versionCode` 13／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.3)）
 - [x] v1.2.4（アスペクト比を保つリモート画面表示 / RDP サーバーのカーソル画像表示）を公開（`versionCode` 14／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.4)）
 - [x] v1.2.5（アプリ追加候補の可視性修正 / 左クリック・ドラッグ操作 / Windows カーソル形状対応）を公開（`versionCode` 15／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.5)）
+- [x] v1.2.6（Android 10 起動修正 / タッチパッド円の復元）を公開（`versionCode` 16／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.6)）
 - [x] `versionCode` / `versionName` を 10 / 1.2.0 へ更新
 - [ ] Input 側の振動 / Dispタッチ設定もバックアップ対象にするか判断（現状は Display のプリセットと詳細設定のみ）
 
