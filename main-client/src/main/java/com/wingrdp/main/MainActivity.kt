@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     private var remoteW = 1920
     private var remoteH = 1080
+    private var remoteSizeConfigured = false
 
     private var cursorX = remoteW / 2
     private var cursorY = remoteH / 2
@@ -466,6 +467,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         cursorOverlay = CursorOverlayView(this)
         val frame = android.widget.FrameLayout(this).apply {
             visibility = View.GONE
+            setBackgroundColor(Color.BLACK)
             addView(surfaceView, android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
@@ -478,6 +480,14 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             ))
+            addOnLayoutChangeListener { _, left, top, right, bottom,
+                                        oldLeft, oldTop, oldRight, oldBottom ->
+                if (remoteSizeConfigured &&
+                    (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)
+                ) {
+                    updateRemoteContentBounds()
+                }
+            }
         }
         rdpFrame = frame
 
@@ -694,8 +704,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
         surfaceView.post {
             if (spec.resolution == ProfileStore.DEFAULT_RESOLUTION) {
-                val w = surfaceView.width
-                val h = surfaceView.height
+                val w = rdpFrame.width
+                val h = rdpFrame.height
                 if (w > 0 && h > 0) {
                     remoteW = w
                     remoteH = h
@@ -707,9 +717,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                     parts[1].toIntOrNull()?.let { remoteH = it }
                 }
             }
+            remoteSizeConfigured = true
             cursorX = remoteW / 2
             cursorY = remoteH / 2
-            cursorOverlay.setRemoteSize(remoteW, remoteH)
+            updateRemoteContentBounds()
             appendLog(getString(R.string.log_connect_start, spec.host, spec.port, remoteW, remoteH))
             surfaceView.holder.setFixedSize(remoteW, remoteH)
             pendingConnect = { startSession(spec) }
@@ -718,6 +729,29 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 pendingConnect = null
             }
         }
+    }
+
+    /** Fits the remote surface into the available frame without changing its aspect ratio. */
+    private fun updateRemoteContentBounds() {
+        val frameWidth = rdpFrame.width
+        val frameHeight = rdpFrame.height
+        if (frameWidth <= 0 || frameHeight <= 0 || remoteW <= 0 || remoteH <= 0) return
+
+        val scale = minOf(frameWidth.toFloat() / remoteW, frameHeight.toFloat() / remoteH)
+        val contentWidth = (remoteW * scale).toInt().coerceAtLeast(1)
+        val contentHeight = (remoteH * scale).toInt().coerceAtLeast(1)
+        val params = android.widget.FrameLayout.LayoutParams(
+            contentWidth,
+            contentHeight,
+            android.view.Gravity.CENTER,
+        )
+        surfaceView.layoutParams = params
+        cursorOverlay.layoutParams = android.widget.FrameLayout.LayoutParams(
+            contentWidth,
+            contentHeight,
+            android.view.Gravity.CENTER,
+        )
+        cursorOverlay.setRemoteSize(remoteW, remoteH)
     }
 
     private fun startSession(spec: ConnectionSpec) {
@@ -879,6 +913,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         appendLog(getString(R.string.log_disconnected, reason))
         pendingRdpConnection = null
         padLaunchedForSession = false
+        remoteSizeConfigured = false
         setRdpImmersive(false)
         surfaceView.visibility = View.GONE
         rdpFrame.visibility = View.GONE

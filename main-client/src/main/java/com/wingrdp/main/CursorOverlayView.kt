@@ -7,10 +7,11 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.View
+import kotlin.math.min
 
 /**
  * RDP セッション上にマウスカーソルを描画するオーバーレイ。
- * SurfaceView の上に重ねる（リモート解像度 = ビュー サイズの 1:1 表示前提）。
+ * SurfaceView の上に重ね、リモートカーソル画像を同じ比率で表示する。
  */
 class CursorOverlayView(context: Context) : View(context), FreerdpSession.CursorListener {
 
@@ -29,10 +30,18 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
         if (!visible)
             return
         val bmp = cursor ?: return
-        // リモート座標 → ビュー座標。自動解像度では 1:1 になる。
+        // Use one scale factor so the cursor shape is never stretched.
         val sx = if (remoteW > 0) width.toFloat() / remoteW else 1f
         val sy = if (remoteH > 0) height.toFloat() / remoteH else 1f
-        canvas.drawBitmap(bmp, posX * sx - hotX * sx, posY * sy - hotY * sy, paint)
+        val scale = min(sx, sy)
+        val offsetX = if (remoteW > 0) (width - remoteW * scale) / 2f else 0f
+        val offsetY = if (remoteH > 0) (height - remoteH * scale) / 2f else 0f
+        canvas.drawBitmap(
+            bmp,
+            offsetX + posX * scale - hotX * scale,
+            offsetY + posY * scale - hotY * scale,
+            paint,
+        )
     }
 
     /** Sets the remote desktop size used to scale cursor positions onto the view. */
@@ -74,7 +83,8 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
         width: Int,
         height: Int,
     ) {
-        // 標準矢印固定のためサーバー送来のビットマップは無視
+        val bitmap = buildCursor(rgba, width, height) ?: return
+        setCursor(bitmap, hotX, hotY)
     }
 
     override fun onCursorPos(x: Int, y: Int) = setPos(x.toFloat(), y.toFloat())

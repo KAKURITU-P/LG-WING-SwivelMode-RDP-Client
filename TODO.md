@@ -76,7 +76,8 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] v1.2.0（正規鍵）を公開（[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.0)／移行手順は [RELEASE_NOTICE.md](RELEASE_NOTICE.md)）
 - [x] Win/Alt の一時固定解除と US 配列のヒント・記号重複を修正（[v1.2.1 Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.1)）
 - [x] 縦画面の詳細設定で出る白い余白と保存ボタンの分かりにくさを修正（[v1.2.2 Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.2)）
-- [ ] v1.2.3（host:port / DOMAIN\user / 解像度 / ライト・ダークテーマ、設定 UI 整理、Obtainium 対応）を公開（`versionCode` 13）
+- [x] v1.2.3（host:port / DOMAIN\user / 解像度 / ライト・ダークテーマ、設定 UI 整理、Obtainium 対応）を公開（`versionCode` 13／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.3)）
+- [x] v1.2.4（アスペクト比を保つリモート画面表示 / RDP サーバーのカーソル画像表示）を公開（`versionCode` 14／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.4)）
 - [x] `versionCode` / `versionName` を 10 / 1.2.0 へ更新
 - [ ] Input 側の振動 / Dispタッチ設定もバックアップ対象にするか判断（現状は Display のプリセットと詳細設定のみ）
 

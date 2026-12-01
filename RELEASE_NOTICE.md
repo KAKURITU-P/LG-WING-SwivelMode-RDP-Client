@@ -88,6 +88,20 @@ If you exported without passwords, enter them again in the connection form after
 - Fixed the white blank area below Settings items in portrait mode by matching the ScrollView background and filling the viewport.
 - Renamed **Save settings** to **Save settings & return** and added a confirmation toast. Saving still returns to the connection screen.
 
+## v1.2.4 — v1.2.3 から上書き更新可 / In-place update from v1.2.3（同じ正規鍵 / same release key）
+
+### 日本語
+
+- リモート画面が表示領域に合わせて縦横別々に引き伸ばされる問題を修正しました。アスペクト比を保って表示し、余白は黒帯になります。
+- 画面サイズの変更時にも、表示領域をアスペクト比に合わせて再計算するようにしました。
+- カーソルの縦横比も維持し、RDP サーバーから届く Windows カーソル画像とホットスポットを使うようにしました。画像が送られない既定ポインターはフォールバック矢印を表示します。
+
+### English
+
+- Fixed the remote desktop being stretched independently in each dimension. It now preserves its aspect ratio and uses black letterboxing for unused space.
+- Recalculates the fitted display area when the available screen size changes.
+- Preserves cursor proportions and displays Windows cursor images and hotspots received from the RDP server. A fallback arrow is used when the server requests the default pointer without sending an image.
+
 ## v1.2.3 — v1.2.2 から上書き更新可 / In-place update from v1.2.2（同じ正規鍵 / same release key）
 
 ### 日本語
