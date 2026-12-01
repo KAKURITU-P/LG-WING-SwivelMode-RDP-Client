@@ -88,6 +88,16 @@ If you exported without passwords, enter them again in the connection form after
 - Fixed the white blank area below Settings items in portrait mode by matching the ScrollView background and filling the viewport.
 - Renamed **Save settings** to **Save settings & return** and added a confirmation toast. Saving still returns to the connection screen.
 
+## v1.2.8 — v1.2.7 から上書き更新可 / In-place update from v1.2.7（同じ正規鍵 / same release key）
+
+### 日本語
+
+- Display と Input の接続が確立済みの場合、Swivel の再検出などで Input を再起動しないようにしました。不要な再起動と接続の途切れを防ぎます。
+
+### English
+
+- Avoided relaunching WingRDP Input when the Display-to-Input connection is already established. This prevents unnecessary restarts and connection drops during swivel re-detection.
+
 ## v1.2.7 — v1.2.6 から上書き更新可 / In-place update from v1.2.6（同じ正規鍵 / same release key）
 
 ### 日本語

@@ -81,6 +81,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] v1.2.5（アプリ追加候補の可視性修正 / 左クリック・ドラッグ操作 / Windows カーソル形状対応）を公開（`versionCode` 15／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.5)）
 - [x] v1.2.6（Android 10 起動修正 / タッチパッド円の復元）を公開（`versionCode` 16／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.6)）
 - [x] v1.2.7（カーソル速度スライダー / タッチパッド操作整理）を公開（`versionCode` 17／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.7)）
+- [x] v1.2.8（Input 再起動抑制）を公開（`versionCode` 18／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.8)）
 - [x] `versionCode` / `versionName` を 10 / 1.2.0 へ更新
 - [ ] Input 側の振動 / Dispタッチ設定もバックアップ対象にするか判断（現状は Display のプリセットと詳細設定のみ）
 

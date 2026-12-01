@@ -2,7 +2,7 @@
 
 LG Wing のスイベルモードで、上画面に Windows PC、下画面にキーボードとタッチパッドを表示する RDP クライアントです。
 
-最新版: [V1.2.7](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/latest)
+最新版: [V1.2.8](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/latest)
 
 表示言語とキーボード配列（JIS / US）は Display の「詳細設定」で変更できます。初期値は端末設定に従い、日本語設定では日本語＋JIS、それ以外では英語＋US になります。
 
