@@ -101,6 +101,7 @@ Tap **Settings → App info → Check for updates** in the Display app. If a new
 - The negotiated codec depends on the RDP server.
 - Developer and build instructions are in [BUILDING.md](BUILDING.md).
 - To build a custom Input app, see the [input protocol specification and Kotlin sample](docs/INPUT_PROTOCOL.md). Select it as the auto-launch app in Settings, or launch it manually; it connects to Display directly.
+- Archived per-version release notes are collected in [docs/release-notes](docs/release-notes/README.md).
 
 ## Open-source licenses
 
