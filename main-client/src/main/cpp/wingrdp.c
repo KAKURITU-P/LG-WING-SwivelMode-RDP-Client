@@ -657,30 +657,27 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
     instance->Authenticate = wing_authenticate;
     instance->VerifyCertificateEx = wing_verify_cert;
 
-    /* Set pointer negotiation before context_new; pointer_cache_new reads its size here. */
-    rdpSettings* pointerSettings = instance->settings;
-    if (!pointerSettings ||
-        !freerdp_settings_set_bool(pointerSettings, FreeRDP_ColorPointerFlag, TRUE) ||
-        !freerdp_settings_set_uint32(pointerSettings, FreeRDP_LargePointerFlag, 1) ||
-        !freerdp_settings_set_uint32(pointerSettings, FreeRDP_PointerCacheSize, 20)) {
-        LOGE("nativeConnect: failed to configure pointer capabilities");
-        freerdp_free(instance);
-        return -1;
-    }
-    LOGI("pointer capabilities requested: color=1 large=1 cache=20");
-
     if (!freerdp_context_new(instance)) {
         LOGE("nativeConnect: freerdp_context_new failed");
         freerdp_free(instance);
         return -1;
     }
+
+    /* Configure pointer capabilities after context_new. PointerCacheSize defaults are
+     * read when pointer_cache_new runs during context_new, so leave it unchanged. */
+    rdpSettings* pointerSettings = instance->context->settings;
+    if (!pointerSettings ||
+        !freerdp_settings_set_bool(pointerSettings, FreeRDP_ColorPointerFlag, TRUE) ||
+        !freerdp_settings_set_uint32(pointerSettings, FreeRDP_LargePointerFlag, 1)) {
+        LOGE("nativeConnect: failed to configure pointer capabilities");
+        freerdp_context_free(instance);
+        freerdp_free(instance);
+        return -1;
+    }
     rdpPointerCache* pointerCache = instance->context->cache
         ? instance->context->cache->pointer : NULL;
-    if (!pointerCache) {
-        LOGE("nativeConnect: pointer cache was not allocated");
-    } else {
-        LOGI("pointer cache allocated: %u entries", pointerCache->cacheSize);
-    }
+    LOGI("pointer capabilities requested: color=1 large=1 cache=%u",
+         pointerCache ? pointerCache->cacheSize : 0);
 
     if (freerdp_register_addin_provider(freerdp_channels_load_static_addin_entry, 0) !=
         CHANNEL_RC_OK) {
