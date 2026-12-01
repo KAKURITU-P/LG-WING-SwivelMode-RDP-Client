@@ -19,7 +19,8 @@
     <string name="haptics_off">Haptics OFF</string>
     <string name="display_touch_on">Display touch ON</string>
     <string name="display_touch_off">Display touch OFF</string>
-    <string name="trackpad_left_click">LEFT CLICK</string>
+    <string name="trackpad_left_click">LEFT</string>
+    <string name="trackpad_right_click">RIGHT</string>
     <string name="trackpad_area_label">TRACKPAD</string>
     <string name="trackpad_scroll">SCROLL</string>
 </resources>

@@ -38,6 +38,8 @@ object BackupManager {
             put("keyboardLayout", AppSettings.keyboardLayout(context))
             put("theme", AppSettings.theme(context))
             put("cursorSpeed", AppSettings.cursorSpeed(context))
+            put("connectionQuality", AppSettings.connectionQuality(context))
+            put("audioPlayback", AppSettings.audioPlayback(context))
             put("inputPackage", AppSettings.inputPackage(context))
             put("inputActivity", AppSettings.inputActivity(context))
             put(
@@ -114,6 +116,14 @@ object BackupManager {
             AppSettings.setCursorSpeed(
                 context,
                 settings.optDouble("cursorSpeed", AppSettings.CURSOR_SPEED_DEFAULT.toDouble()).toFloat(),
+            )
+            AppSettings.setConnectionQuality(
+                context,
+                settings.optInt("connectionQuality", AppSettings.QUALITY_AUTO),
+            )
+            AppSettings.setAudioPlayback(
+                context,
+                settings.optBoolean("audioPlayback", true),
             )
             AppSettings.setInputPackage(context, settings.optString("inputPackage", ""))
             AppSettings.setInputActivity(context, settings.optString("inputActivity", ""))

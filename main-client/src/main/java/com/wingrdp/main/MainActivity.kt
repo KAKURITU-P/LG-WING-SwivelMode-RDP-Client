@@ -759,6 +759,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val s = FreerdpSession(
             spec.host, spec.port, spec.user, spec.pass, spec.domain,
             remoteW, remoteH, surfaceView.holder.surface, filesDir.absolutePath,
+            AppSettings.connectionQuality(this),
+            AppSettings.audioPlayback(this),
         )
         s.listener = this
         s.cursorListener = cursorOverlay

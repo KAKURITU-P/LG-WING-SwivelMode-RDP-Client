@@ -88,6 +88,20 @@ If you exported without passwords, enter them again in the connection form after
 - Fixed the white blank area below Settings items in portrait mode by matching the ScrollView background and filling the viewport.
 - Renamed **Save settings** to **Save settings & return** and added a confirmation toast. Saving still returns to the connection screen.
 
+## v1.2.9-pre — v1.2.8 から上書き更新可 / In-place update from v1.2.8（同じ正規鍵 / same release key）
+
+### 日本語
+
+- Input のトラックパッド下部に左/右クリック領域（スペースバー相当の高さ）を追加しました。押しっぱなしにも対応します。
+- トラックパッド上部の長押しを、左クリック押下＋ドラッグに変更しました。指を離すと左ボタンを離します。上部タップの左クリック、2本指タップ右クリック、右端/2本指スクロールは維持しています。
+- Display の詳細設定に「接続品質」プリセット（自動/バランス/低帯域）と「リモート音声」ON/OFF を追加しました。LTE など帯域が厳しい環境向けの調整です。設定はバックアップにも含まれ、次回接続から反映されます。
+
+### English
+
+- Added left/right click areas at the bottom of the Input trackpad (about the height of the spacebar). Press-and-hold is supported.
+- Changed top-trackpad long press to left-button hold + drag. Releasing the finger releases the left button. Top tap left click, two-finger tap right click, and right-edge/two-finger scrolling are retained.
+- Added Display settings for connection quality presets (Auto/Balanced/Low bandwidth) and remote audio ON/OFF. These are intended for constrained networks such as LTE. Settings are included in backups and apply on the next connection.
+
 ## v1.2.8 — v1.2.7 から上書き更新可 / In-place update from v1.2.7（同じ正規鍵 / same release key）
 
 ### 日本語

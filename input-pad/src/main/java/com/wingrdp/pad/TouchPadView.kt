@@ -12,7 +12,12 @@ import android.view.View
 import androidx.core.content.ContextCompat
 import kotlin.math.hypot
 
-/** Trackpad with a right-edge scroll strip and right-click via long press / two-finger tap. */
+/**
+ * Trackpad with a right-edge scroll strip and bottom click buttons.
+ * Top area: move cursor, tap = left click, long-press = left button hold/drag.
+ * Bottom strip: left/right click buttons (press and hold supported).
+ * Two-finger tap = right click, two-finger drag = scroll.
+ */
 class TouchPadView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -30,6 +35,8 @@ class TouchPadView @JvmOverloads constructor(
         MOVE,
         SCROLL,
         TWO_FINGER_SCROLL,
+        BUTTON_LEFT,
+        BUTTON_RIGHT,
     }
 
     var listener: Listener? = null
@@ -43,6 +50,7 @@ class TouchPadView @JvmOverloads constructor(
     private var scrollPointerB = NO_POINTER
     private var longPressFired = false
     private var suppressTap = false
+    private var leftButtonHeld = false
 
     private var lastX = 0f
     private var lastY = 0f
@@ -55,14 +63,17 @@ class TouchPadView @JvmOverloads constructor(
     private var scrollRemainderX = 0f
     private var scrollRemainderY = 0f
 
+    private val buttonStripHeightPx = 48f * resources.displayMetrics.density
+
     private val longPressRunnable = Runnable {
         if (gesture == Gesture.MOVE && activePointerId != NO_POINTER &&
             totalDist < TAP_MAX_DIST
         ) {
             longPressFired = true
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            listener?.onTap("right")
+            leftButtonHeld = true
             suppressTap = true
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            listener?.onButton("left", true)
         }
     }
 
@@ -89,26 +100,66 @@ class TouchPadView @JvmOverloads constructor(
     private val scrollAreaPaint = Paint().apply {
         color = ContextCompat.getColor(context, R.color.touch_scroll)
     }
+    private val buttonPaint = Paint().apply {
+        color = ContextCompat.getColor(context, R.color.key)
+    }
+    private val buttonAltPaint = Paint().apply {
+        color = ContextCompat.getColor(context, R.color.key_modifier)
+    }
+    private val buttonPressedPaint = Paint().apply {
+        color = ContextCompat.getColor(context, R.color.key_pressed)
+    }
+    private val buttonTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, R.color.key_text)
+        textAlign = Paint.Align.CENTER
+    }
     private val trackpadLabel = resources.getString(R.string.trackpad_area_label)
     private val scrollLabel = resources.getString(R.string.trackpad_scroll)
+    private val leftClickLabel = resources.getString(R.string.trackpad_left_click)
+    private val rightClickLabel = resources.getString(R.string.trackpad_right_click)
+
+    private fun moveAreaBottom(): Float = (height - buttonStripHeightPx).coerceAtLeast(0f)
+
+    private fun scrollLeft(): Float = width * (1f - SCROLL_STRIP_RATIO)
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-        val scrollLeft = width * (1f - SCROLL_STRIP_RATIO)
-        canvas.drawRect(scrollLeft, 0f, width.toFloat(), height.toFloat(), scrollAreaPaint)
-        canvas.drawLine(scrollLeft, 0f, scrollLeft, height.toFloat(), dividerPaint)
+        val bottom = moveAreaBottom()
+        val sLeft = scrollLeft()
 
-        val moveCenterX = scrollLeft / 2f
-        val centerY = height / 2f
-        val radius = width / 4f
-        if (radius > 0f) canvas.drawCircle(moveCenterX, centerY, radius, ringPaint)
+        // Scroll strip (above button strip)
+        canvas.drawRect(sLeft, 0f, width.toFloat(), bottom, scrollAreaPaint)
+        canvas.drawLine(sLeft, 0f, sLeft, bottom, dividerPaint)
+
+        // Bottom button strip
+        canvas.drawRect(0f, bottom, width.toFloat(), height.toFloat(), buttonPaint)
+        canvas.drawLine(0f, bottom, width.toFloat(), bottom, dividerPaint)
+        val midX = width / 2f
+        canvas.drawLine(midX, bottom, midX, height.toFloat(), dividerPaint)
+
+        val leftPressed = gesture == Gesture.BUTTON_LEFT
+        val rightPressed = gesture == Gesture.BUTTON_RIGHT
+        if (leftPressed) canvas.drawRect(0f, bottom, midX, height.toFloat(), buttonPressedPaint)
+        if (rightPressed) canvas.drawRect(midX, bottom, width.toFloat(), height.toFloat(), buttonPressedPaint)
+
+        // Move area guide
+        val moveCenterX = sLeft / 2f
+        val moveCenterY = bottom / 2f
+        val radius = minOf(sLeft, bottom) / 4f
+        if (radius > 0f) canvas.drawCircle(moveCenterX, moveCenterY, radius, ringPaint)
 
         guidePaint.textSize = 30f
-        canvas.drawText(trackpadLabel, moveCenterX, centeredBaseline(centerY, guidePaint), guidePaint)
+        canvas.drawText(trackpadLabel, moveCenterX, centeredBaseline(moveCenterY, guidePaint), guidePaint)
 
-        scrollPaint.textSize = minOf(22f, (width - scrollLeft) * 0.17f)
-        canvas.drawText(scrollLabel, (scrollLeft + width) / 2f,
-            centeredBaseline(centerY, scrollPaint), scrollPaint)
+        scrollPaint.textSize = minOf(22f, (width - sLeft) * 0.17f)
+        canvas.drawText(scrollLabel, (sLeft + width) / 2f,
+            centeredBaseline(moveCenterY, scrollPaint), scrollPaint)
+
+        // Button labels
+        buttonTextPaint.textSize = minOf(24f, buttonStripHeightPx * 0.35f)
+        val btnCenterY = bottom + buttonStripHeightPx / 2f
+        canvas.drawText(leftClickLabel, midX / 2f, centeredBaseline(btnCenterY, buttonTextPaint), buttonTextPaint)
+        canvas.drawText(rightClickLabel, midX + midX / 2f, centeredBaseline(btnCenterY, buttonTextPaint), buttonTextPaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -136,7 +187,16 @@ class TouchPadView @JvmOverloads constructor(
         lastY = y
         totalDist = 0f
 
-        if (isScrollZone(x)) {
+        if (y >= moveAreaBottom()) {
+            if (x < width / 2f) {
+                gesture = Gesture.BUTTON_LEFT
+                listener?.onButton("left", true)
+            } else {
+                gesture = Gesture.BUTTON_RIGHT
+                listener?.onButton("right", true)
+            }
+            invalidate()
+        } else if (isScrollZone(x)) {
             gesture = Gesture.SCROLL
         } else {
             gesture = Gesture.MOVE
@@ -149,6 +209,10 @@ class TouchPadView @JvmOverloads constructor(
         when (gesture) {
             Gesture.MOVE, Gesture.SCROLL -> {
                 handler.removeCallbacks(longPressRunnable)
+                if (leftButtonHeld) {
+                    // Keep left button held; ignore extra finger for simplicity.
+                    return
+                }
                 val firstId = activePointerId
                 val firstIndex = event.findPointerIndex(firstId)
                 if (firstIndex < 0) return
@@ -166,6 +230,7 @@ class TouchPadView @JvmOverloads constructor(
                 downTime = event.eventTime
                 activePointerId = NO_POINTER
             }
+            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT,
             Gesture.TWO_FINGER_SCROLL, Gesture.IDLE -> Unit
         }
     }
@@ -175,7 +240,7 @@ class TouchPadView @JvmOverloads constructor(
             Gesture.MOVE -> moveActivePointer(event)
             Gesture.SCROLL -> scrollActivePointer(event)
             Gesture.TWO_FINGER_SCROLL -> scrollWithTwoPointers(event)
-            Gesture.IDLE -> Unit
+            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT, Gesture.IDLE -> Unit
         }
     }
 
@@ -187,7 +252,7 @@ class TouchPadView @JvmOverloads constructor(
         val dx = x - lastX
         val dy = y - lastY
         totalDist += hypot(dx, dy)
-        if (totalDist >= TAP_MAX_DIST) {
+        if (totalDist >= TAP_MAX_DIST && !leftButtonHeld) {
             handler.removeCallbacks(longPressRunnable)
         }
         emitMove(dx, dy)
@@ -242,6 +307,10 @@ class TouchPadView @JvmOverloads constructor(
                 if (liftedId == activePointerId) {
                     val remainingId = remainingPointerId(event, liftedId)
                     if (remainingId == NO_POINTER) {
+                        if (leftButtonHeld) {
+                            listener?.onButton("left", false)
+                            leftButtonHeld = false
+                        }
                         gesture = Gesture.IDLE
                         activePointerId = NO_POINTER
                     } else {
@@ -251,7 +320,7 @@ class TouchPadView @JvmOverloads constructor(
                     }
                 }
             }
-            Gesture.IDLE -> Unit
+            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT, Gesture.IDLE -> Unit
         }
     }
 
@@ -269,7 +338,20 @@ class TouchPadView @JvmOverloads constructor(
             }
             activePointerId = remainingId
             setLastPosition(event, remainingId)
-            gesture = if (isScrollZone(lastX)) Gesture.SCROLL else Gesture.MOVE
+            val inButtonStrip = lastY >= moveAreaBottom()
+            gesture = when {
+                inButtonStrip && lastX < width / 2f -> {
+                    listener?.onButton("left", true)
+                    Gesture.BUTTON_LEFT
+                }
+                inButtonStrip -> {
+                    listener?.onButton("right", true)
+                    Gesture.BUTTON_RIGHT
+                }
+                isScrollZone(lastX) -> Gesture.SCROLL
+                else -> Gesture.MOVE
+            }
+            if (gesture == Gesture.BUTTON_LEFT || gesture == Gesture.BUTTON_RIGHT) invalidate()
             downTime = event.eventTime
             totalDist = 0f
             suppressTap = true
@@ -295,11 +377,26 @@ class TouchPadView @JvmOverloads constructor(
 
     private fun finishGesture(event: MotionEvent, cancelled: Boolean) {
         handler.removeCallbacks(longPressRunnable)
-        if (!cancelled && gesture == Gesture.MOVE && !suppressTap &&
-            !longPressFired && totalDist < TAP_MAX_DIST &&
-            event.eventTime - downTime < TAP_MAX_TIME
-        ) {
-            listener?.onTap("left")
+        when (gesture) {
+            Gesture.MOVE -> {
+                if (leftButtonHeld) {
+                    listener?.onButton("left", false)
+                    leftButtonHeld = false
+                } else if (!cancelled && !suppressTap && !longPressFired &&
+                    totalDist < TAP_MAX_DIST && event.eventTime - downTime < TAP_MAX_TIME
+                ) {
+                    listener?.onTap("left")
+                }
+            }
+            Gesture.BUTTON_LEFT -> {
+                listener?.onButton("left", false)
+                invalidate()
+            }
+            Gesture.BUTTON_RIGHT -> {
+                listener?.onButton("right", false)
+                invalidate()
+            }
+            Gesture.SCROLL, Gesture.TWO_FINGER_SCROLL, Gesture.IDLE -> Unit
         }
         resetGestureState()
     }
@@ -349,7 +446,7 @@ class TouchPadView @JvmOverloads constructor(
     }
 
     private fun isScrollZone(x: Float): Boolean =
-        x >= width * (1f - SCROLL_STRIP_RATIO)
+        x >= scrollLeft()
 
     private fun centeredBaseline(centerY: Float, paint: Paint): Float =
         centerY - (paint.descent() + paint.ascent()) / 2f
@@ -365,6 +462,7 @@ class TouchPadView @JvmOverloads constructor(
         scrollPointerB = NO_POINTER
         longPressFired = false
         suppressTap = false
+        leftButtonHeld = false
         totalDist = 0f
         scrollRemainderX = 0f
         scrollRemainderY = 0f

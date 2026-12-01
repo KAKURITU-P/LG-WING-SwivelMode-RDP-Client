@@ -65,6 +65,8 @@ typedef struct {
     jmethodID onCursorPos;
     jmethodID onCursorHide;
     jmethodID onCursorDefault;
+    int quality;
+    BOOL audioPlayback;
     volatile int running;
     volatile int alive;
     pthread_mutex_t qlock;
@@ -316,12 +318,46 @@ static BOOL wing_pre_connect(freerdp* instance)
     freerdp_settings_set_bool(s, FreeRDP_AutoLogonEnabled, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, TRUE);
 
+    WingContext* c = (WingContext*)instance->context;
     /* Enable server audio playback and the RDP Graphics Pipeline. */
-    freerdp_settings_set_bool(s, FreeRDP_AudioPlayback, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_AudioPlayback, c->audioPlayback ? TRUE : FALSE);
     freerdp_settings_set_bool(s, FreeRDP_SupportGraphicsPipeline, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxH264, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_GfxAVC444, FALSE);
+    freerdp_settings_set_bool(s, FreeRDP_RemoteFxCodec, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_NSCodec, FALSE);
     /* Clipboard redirection has no client handler in this app. */
     freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, FALSE);
+
+    /* Quality presets: 0=auto, 1=balanced, 2=low bandwidth. */
+    if (c->quality == 2) {
+        freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, CONNECTION_TYPE_MODEM);
+        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 16);
+        freerdp_settings_set_bool(s, FreeRDP_GfxH264, FALSE);
+        freerdp_settings_set_bool(s, FreeRDP_CompressionEnabled, TRUE);
+        freerdp_settings_set_uint32(s, FreeRDP_CompressionLevel, 2);
+        freerdp_settings_set_bool(s, FreeRDP_DisableWallpaper, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_DisableFullWindowDrag, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_DisableMenuAnims, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_DisableThemes, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_AllowFontSmoothing, FALSE);
+        freerdp_settings_set_bool(s, FreeRDP_AllowDesktopComposition, FALSE);
+    } else if (c->quality == 1) {
+        freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, CONNECTION_TYPE_BROADBAND_LOW);
+        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 16);
+        freerdp_settings_set_bool(s, FreeRDP_CompressionEnabled, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_DisableWallpaper, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_DisableFullWindowDrag, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_DisableMenuAnims, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_DisableThemes, FALSE);
+        freerdp_settings_set_bool(s, FreeRDP_AllowFontSmoothing, FALSE);
+        freerdp_settings_set_bool(s, FreeRDP_AllowDesktopComposition, FALSE);
+    } else {
+        freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, CONNECTION_TYPE_AUTODETECT);
+        freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
+        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
+        freerdp_settings_set_bool(s, FreeRDP_CompressionEnabled, TRUE);
+    }
 
     if (freerdp_client_load_addins(instance->context->channels, s) != TRUE) {
         LOGE("Failed to load FreeRDP client add-ins");
@@ -603,7 +639,8 @@ JNIEXPORT jint JNICALL
 Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jobject surface,
                                                    jstring host, jint port, jstring username,
                                                    jstring password, jstring domain,
-                                                   jint width, jint height, jstring dataDir)
+                                                   jint width, jint height, jstring dataDir,
+                                                   jint quality, jboolean audioPlayback)
 {
     /* FreeRDP の settings_new は HOME / XDG_* 環境変数を要求する。
      * Android アプリプロセスにはこれらが無いため、アプリの filesDir を設定する。 */
@@ -738,7 +775,8 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
         freerdp_settings_set_string(s, FreeRDP_Domain, jd ? jd : "");
         freerdp_settings_set_uint32(s, FreeRDP_DesktopWidth, (UINT32)width);
         freerdp_settings_set_uint32(s, FreeRDP_DesktopHeight, (UINT32)height);
-        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
+        if (c->quality != 1 && c->quality != 2)
+            freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
         freerdp_settings_set_bool(s, FreeRDP_SoftwareGdi, TRUE);
         (*env)->ReleaseStringUTFChars(env, host, jh);
         (*env)->ReleaseStringUTFChars(env, username, ju);
@@ -746,6 +784,8 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
         if (jd) (*env)->ReleaseStringUTFChars(env, domain, jd);
     }
 
+    c->quality = (int)quality;
+    c->audioPlayback = audioPlayback ? TRUE : FALSE;
     c->alive = 1;
     c->running = 0;
 

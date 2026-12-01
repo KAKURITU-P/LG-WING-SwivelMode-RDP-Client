@@ -68,6 +68,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] **H.264 ハードデコード**（FreeRDP の RDPGFX Graphics Pipeline と Android MediaCodec を有効化）
 - [x] **リモートオーディオ**（rdpsnd チャンネル＋FreeRDP OpenSL ES 出力。Android AudioTrack ではなく NDK 音声 API を利用）
 - [ ] パッド加速カーブと2本指スクロール速度の実機調整（スクロール係数1.5、小数デルタ累積とRDP負方向ホイール符号化を修正。最終的な体感調整は継続）
+- [ ] 接続品質プリセット（自動/バランス/低帯域）とリモート音声ON/OFFの実機確認（LTEでの体感・音ズレ・画質劣化を確認）
 - [x] `=` キー（記号レイヤーの `-` を置き換え、Unicode 入力イベントで送信）
 - [ ] I ビーム切替（POINTER_CACHED 再表示が環境によって効かないことがある）
 - [x] リリース用 release ビルド設定（FreeRDP install prefix を Gradle property 化）
@@ -82,6 +83,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] v1.2.6（Android 10 起動修正 / タッチパッド円の復元）を公開（`versionCode` 16／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.6)）
 - [x] v1.2.7（カーソル速度スライダー / タッチパッド操作整理）を公開（`versionCode` 17／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.7)）
 - [x] v1.2.8（Input 再起動抑制）を公開（`versionCode` 18／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.8)）
+- [ ] v1.2.9（トラックパッドクリック/ドラッグ改善・接続品質/音声設定）をプレリリース確認中（`versionCode` 19）
 - [x] `versionCode` / `versionName` を 10 / 1.2.0 へ更新
 - [ ] Input 側の振動 / Dispタッチ設定もバックアップ対象にするか判断（現状は Display のプリセットと詳細設定のみ）
 
