@@ -1,4 +1,5 @@
 package com.wingrdp.main
+import androidx.core.content.ContextCompat
 
 import android.content.Context
 import android.content.Intent
@@ -28,9 +29,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Date
 
 class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.Listener,
@@ -43,8 +41,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var formScroll: ScrollView
     private lateinit var formPanel: LinearLayout
     private lateinit var hostInput: EditText
+    private lateinit var portInput: EditText
     private lateinit var userInput: EditText
     private lateinit var passInput: EditText
+    private lateinit var resolutionSpinner: android.widget.Spinner
+    private lateinit var customResolutionPanel: LinearLayout
+    private lateinit var customWidthInput: EditText
+    private lateinit var customHeightInput: EditText
     private lateinit var profileSpinner: android.widget.Spinner
     private lateinit var profileNameInput: EditText
     private lateinit var surfaceView: SurfaceView
@@ -60,30 +63,47 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var server: InputServer
     private var session: FreerdpSession? = null
 
-    // リモートデスクトップの解像度（接続時に SurfaceView の実サイズへ合わせる）
     private var remoteW = 1920
     private var remoteH = 1080
 
-    // パッドの相対移動をリモートカーソル位置に変換する
     private var cursorX = remoteW / 2
     private var cursorY = remoteH / 2
 
-    /** 前回のキー down で押した修飾キーのスキャンコード（up 時に解放する） */
+
     private var activeMods: List<Int> = emptyList()
 
     private var pendingConnect: (() -> Unit)? = null
-    private var pendingRdpConnection: PendingRdpConnection? = null
+    private var pendingRdpConnection: ConnectionSpec? = null
     @Volatile private var displayTouchEnabled = true
     private var immersiveRdp = false
     private var padLaunchedForSession = false
 
-    private data class PendingRdpConnection(val host: String, val user: String, val pass: String)
+    private val resolutionValues = listOf("auto", "1920x1080", "1600x900", "1280x720", "custom")
+    private val resolutionLabels: List<String> by lazy {
+        listOf(
+            getString(R.string.resolution_auto),
+            "1920 ・・・1080",
+            "1600 ・・・900",
+            "1280 ・・・720",
+            getString(R.string.resolution_custom),
+        )
+    }
+
+    private data class ConnectionSpec(
+        val host: String,
+        val port: Int,
+        val domain: String,
+        val user: String,
+        val pass: String,
+        val resolution: String,
+    )
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
 
         buildUi()
@@ -92,7 +112,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         server.start()
         loadProfiles()
 
-        // 起動時: files/conn.json があればフォームに自動入力（接続は手動）
         tryLoadConnectionConfig()
     }
 
@@ -104,11 +123,20 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             val host = o.optString("host")
             val user = o.optString("user")
             val pass = o.optString("password")
+            val port = ProfileStore.normalizePort(
+                o.optInt("port", ProfileStore.DEFAULT_PORT)
+            )
+            val domain = o.optString("domain", "")
+            val resolution = ProfileStore.normalizeResolution(
+                o.optString("resolution", ProfileStore.DEFAULT_RESOLUTION)
+            )
             if (host.isEmpty() || user.isEmpty()) return
             appendLog(getString(R.string.log_conn_loaded))
             hostInput.setText(host)
-            userInput.setText(user)
+            portInput.setText(port.toString())
+            userInput.setText(if (domain.isEmpty()) user else "$domain\\$user")
             passInput.setText(pass)
+            setResolution(resolution)
         } catch (e: Exception) {
             Log.e("WingRDP", "conn.json: ${e.message}")
         }
@@ -125,7 +153,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_SETTINGS && resultCode == RESULT_OK) {
-            // 表示言語・配列・起動アプリの変更を反映するため再生成する
             recreate()
         }
     }
@@ -192,15 +219,14 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#101418"))
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.app_bg))
         }
 
         val title = TextView(this).apply {
             text = getString(R.string.app_name)
             textSize = 20f
-            setTextColor(Color.WHITE)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_strong))
             setPadding(48, 40, 48, 16)
-            // タップでログ表示をトグル（通常は非表示）
             setOnClickListener {
                 logScroll.visibility =
                     if (logScroll.visibility == View.VISIBLE) View.GONE else View.VISIBLE
@@ -211,39 +237,75 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         statusView = TextView(this).apply {
             text = getString(R.string.status_starting)
             textSize = 14f
-            setTextColor(Color.parseColor("#7FE3A0"))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.success))
             setPadding(48, 0, 48, 16)
         }
 
-        // ---- 接続フォーム ----
         fun editText(hintRes: Int, isPassword: Boolean = false) = EditText(this).apply {
             setHint(hintRes)
             textSize = 14f
             setSingleLine(true)
-            setTextColor(Color.parseColor("#ECEFF4"))
-            setHintTextColor(Color.parseColor("#7B8894"))
-            backgroundTintList = android.content.res.ColorStateList.valueOf(
-                Color.parseColor("#7B8894")
-            )
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setHintTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_hint))
+            background = boxBackground()
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            minimumHeight = dp(48)
             if (isPassword) {
                 transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
             }
         }
 
         hostInput = editText(R.string.hint_host)
+        portInput = editText(R.string.hint_port).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
         userInput = editText(R.string.hint_username)
         passInput = editText(R.string.hint_password, isPassword = true)
+
+        customWidthInput = editText(R.string.hint_custom_width).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
+        customHeightInput = editText(R.string.hint_custom_height).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
+        customResolutionPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+            addView(customWidthInput, LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f,
+            ))
+            addView(customHeightInput, LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f,
+            ).apply { setMargins(dp(8), 0, 0, 0) })
+        }
+        resolutionSpinner = android.widget.Spinner(this).apply {
+            background = boxBackground()
+            setPadding(dp(12), dp(10), dp(28), dp(10))
+            minimumHeight = dp(48)
+            adapter = createProfileAdapter(resolutionLabels)
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: android.widget.AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long,
+                ) {
+                    if (::customResolutionPanel.isInitialized) {
+                        customResolutionPanel.visibility = if (
+                            resolutionValues.getOrNull(position) == "custom"
+                        ) View.VISIBLE else View.GONE
+                    }
+                }
+
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            }
+        }
 
         profileNameInput = editText(R.string.hint_profile_name)
 
         profileSpinner = android.widget.Spinner(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                setColor(Color.parseColor("#202B36"))
-                setStroke(dp(1), Color.parseColor("#6686A3"))
-                cornerRadius = dp(10).toFloat()
-            }
-            setPadding(dp(12), dp(4), dp(12), dp(4))
+            background = boxBackground()
+            setPadding(dp(12), dp(10), dp(28), dp(10))
             minimumHeight = dp(48)
             adapter = createProfileAdapter(listOf(getString(R.string.profile_empty)))
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -262,86 +324,64 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             }
         }
 
-        val saveProfileButton = Button(this).apply {
-            text = getString(R.string.profile_save)
-            textSize = 14f
-            setOnClickListener { saveProfile() }
-        }
+        fun actionButton(label: String, onClick: () -> Unit, alt: Boolean = false) =
+            Button(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.button_text))
+                setBackgroundColor(ContextCompat.getColor(
+                    this@MainActivity,
+                    if (alt) R.color.button_alt else R.color.button,
+                ))
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                setOnClickListener { onClick() }
+            }
 
-        val deleteProfileButton = Button(this).apply {
-            text = getString(R.string.profile_delete)
-            textSize = 14f
-            setOnClickListener { deleteProfile() }
-        }
-
-        val connectButton = Button(this).apply {
-            text = getString(R.string.connect)
+        fun primaryButton(label: String, onClick: () -> Unit) = Button(this).apply {
+            text = label
             textSize = 15f
-            setOnClickListener {
-                val h = hostInput.text.toString().trim()
-                val u = userInput.text.toString().trim()
-                val p = passInput.text.toString()
-                if (h.isEmpty() || u.isEmpty()) {
-                    appendLog(getString(R.string.error_host_user_required))
-                    return@setOnClickListener
-                }
-                beginConnect(h, u, p)
-            }
+            setTextColor(Color.WHITE)
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.accent))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener { onClick() }
         }
 
-        val padButton = Button(this).apply {
-            text = getString(R.string.launch_pad)
-            textSize = 14f
-            setOnClickListener { launchPadOnSecondary() }
+        val saveProfileButton = actionButton(getString(R.string.profile_save), { saveProfile() })
+        val deleteProfileButton = actionButton(
+            getString(R.string.profile_delete), { deleteProfile() }, alt = true,
+        )
+        val connectButton = primaryButton(getString(R.string.connect)) {
+            collectForm()?.let { spec -> beginConnect(spec) }
         }
-
-        val updateButton = Button(this).apply {
-            text = getString(R.string.check_updates)
-            textSize = 14f
-            setOnClickListener { checkForUpdates(this) }
-        }
-
-        val licensesButton = Button(this).apply {
-            text = getString(R.string.open_source_licenses)
-            textSize = 14f
-            setOnClickListener { showThirdPartyLicenses() }
-        }
-
-        val settingsButton = Button(this).apply {
-            text = getString(R.string.settings_title)
-            textSize = 14f
-            setOnClickListener {
-                @Suppress("DEPRECATION")
-                startActivityForResult(
-                    Intent(this@MainActivity, SettingsActivity::class.java),
-                    REQ_SETTINGS,
-                )
-            }
-        }
+        val padButton = actionButton(getString(R.string.launch_pad), { launchPadOnSecondary() })
+        val settingsButton = actionButton(getString(R.string.settings_title), {
+            @Suppress("DEPRECATION")
+            startActivityForResult(
+                Intent(this@MainActivity, SettingsActivity::class.java),
+                REQ_SETTINGS,
+            )
+        }, alt = true)
 
         val profileSelector = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                setColor(Color.parseColor("#18212A"))
-                setStroke(dp(1), Color.parseColor("#35495A"))
-                cornerRadius = dp(14).toFloat()
-            }
+            background = boxBackground(R.color.surface_alt, R.color.border_alt)
             setPadding(dp(16), dp(12), dp(16), dp(14))
 
             addView(TextView(this@MainActivity).apply {
                 text = getString(R.string.profile_heading)
-                textSize = 16f
-                setTextColor(Color.parseColor("#B8D8FF"))
-                setTypeface(typeface, Typeface.BOLD)
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.label))
             })
             addView(TextView(this@MainActivity).apply {
                 text = getString(R.string.profile_subtitle)
                 textSize = 12f
-                setTextColor(Color.parseColor("#AAB7C4"))
-                setPadding(0, dp(2), 0, dp(4))
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
+                setPadding(0, dp(2), 0, dp(6))
             })
-            addView(profileSpinner)
+            addView(profileSpinner, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ))
         }
 
         formPanel = LinearLayout(this).apply {
@@ -350,21 +390,26 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             addView(profileSelector)
             addView(profileNameInput)
             addView(hostInput)
+            addView(portInput)
             addView(userInput)
             addView(passInput)
+            addView(TextView(this@MainActivity).apply {
+                text = getString(R.string.hint_resolution)
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.label))
+                setPadding(0, dp(12), 0, 0)
+            })
+            addView(resolutionSpinner)
+            addView(customResolutionPanel)
             addView(connectButton)
             addView(saveProfileButton)
             addView(deleteProfileButton)
             addView(padButton)
-            addView(updateButton)
-            addView(licensesButton)
             addView(settingsButton)
         }
 
-        // フォームは縦画面でも見切れないようスクロール可能に
         formScroll = ScrollView(this).apply { addView(formPanel) }
 
-        // ---- RDP 表示領域 ----
         surfaceView = SurfaceView(this).apply {
             visibility = View.GONE
             holder.addCallback(object : SurfaceHolder.Callback {
@@ -375,7 +420,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
                 override fun surfaceDestroyed(holder: SurfaceHolder) {}
             })
-            // 上画面のタッチ → リモートマウス（絶対座標変換）
             setOnTouchListener { v, e ->
                 handleSurfaceTouch(v, e)
             }
@@ -384,7 +428,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         logView = TextView(this).apply {
             textSize = 12f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#C9D4DC"))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
             setPadding(48, 16, 48, 48)
             movementMethod = android.text.method.ScrollingMovementMethod()
         }
@@ -395,20 +439,20 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val guideImage = android.widget.ImageView(this).apply {
             setImageResource(R.drawable.swivel_guide)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(Color.parseColor("#101418"))
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.app_bg))
         }
         val guideMessage = TextView(this).apply {
             text = getString(R.string.swivel_connected_hint)
             textSize = 18f
             gravity = android.view.Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_strong))
             setPadding(dp(20), dp(12), dp(20), dp(20))
-            setBackgroundColor(Color.parseColor("#101418"))
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.app_bg))
         }
         swivelGuideOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setBackgroundColor(Color.parseColor("#101418"))
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.app_bg))
             isClickable = true
             setOnTouchListener { _, _ -> true }
             addView(guideImage, LinearLayout.LayoutParams(
@@ -419,7 +463,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             ))
         }
 
-        // RDP 画面 + カーソルオーバーレイ（SurfaceView と重ねる）
         cursorOverlay = CursorOverlayView(this)
         val frame = android.widget.FrameLayout(this).apply {
             visibility = View.GONE
@@ -446,7 +489,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         root.addView(frame, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        // ログは通常非表示（titleView タップでトグル）
         logScroll.visibility = View.GONE
         root.addView(logScroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -454,7 +496,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         setContentView(root)
     }
 
-    // ---- 接続先プロファイル ----
 
     private fun loadProfiles() {
         profiles = ProfileStore.load(this)
@@ -486,8 +527,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 parent: android.view.ViewGroup,
             ): View {
                 return (super.getView(position, convertView, parent) as TextView).apply {
-                    textSize = 15f
-                    setTextColor(Color.parseColor("#F1F5F9"))
+                    textSize = 14f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_strong))
                     setPadding(dp(4), dp(8), dp(28), dp(8))
                 }
             }
@@ -498,130 +539,115 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 parent: android.view.ViewGroup,
             ): View {
                 return (super.getDropDownView(position, convertView, parent) as TextView).apply {
-                    setBackgroundColor(Color.parseColor("#202B36"))
-                    setTextColor(Color.parseColor("#F1F5F9"))
+                    setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.surface))
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_strong))
                     setPadding(dp(16), dp(12), dp(16), dp(12))
                 }
             }
         }
 
+    /** Shared boxed style for connection form controls. */
+    private fun boxBackground(
+        fill: Int = R.color.surface,
+        stroke: Int = R.color.border,
+    ) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(ContextCompat.getColor(this@MainActivity, fill))
+        setStroke(dp(1), ContextCompat.getColor(this@MainActivity, stroke))
+        cornerRadius = 0f
+    }
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private fun checkForUpdates(button: Button) {
-        button.isEnabled = false
-        button.text = getString(R.string.checking_updates)
-        Thread({
-            val latest = runCatching { fetchLatestRelease() }
-            runOnUiThread {
-                button.isEnabled = true
-                button.text = getString(R.string.check_updates)
-                latest.onSuccess { release ->
-                    val currentVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
-                    if (isNewerVersion(release.first, currentVersion)) {
-                        AlertDialog.Builder(this)
-                            .setTitle(getString(R.string.update_available_title))
-                            .setMessage(
-                                getString(R.string.update_available_message, release.first) +
-                                    "\n\n" + getString(R.string.update_reinstall_notice)
-                            )
-                            .setPositiveButton(R.string.open_release) { _, _ ->
-                                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(release.second)))
-                            }
-                            .setNegativeButton(R.string.not_now, null)
-                            .show()
-                    } else {
-                        AlertDialog.Builder(this)
-                            .setTitle(R.string.up_to_date_title)
-                            .setMessage(getString(R.string.up_to_date_message, currentVersion))
-                            .setPositiveButton(R.string.ok, null)
-                            .show()
-                    }
-                }.onFailure { error ->
-                    Log.w("WingRDP", "release check failed: ${error.javaClass.simpleName}")
-                    AlertDialog.Builder(this)
-                        .setTitle(R.string.update_error_title)
-                        .setMessage(R.string.update_error_message)
-                        .setPositiveButton(R.string.ok, null)
-                        .show()
+    /** Collects and validates the connection form, including host:port and DOMAIN\user. */
+    private fun collectForm(): ConnectionSpec? {
+        val rawHost = hostInput.text.toString().trim()
+        var host = rawHost
+        var port = ProfileStore.normalizePort(
+            portInput.text.toString().trim().toIntOrNull() ?: ProfileStore.DEFAULT_PORT
+        )
+        if (rawHost.startsWith("[")) {
+            val close = rawHost.indexOf(']')
+            if (close > 0 && close + 1 < rawHost.length && rawHost[close + 1] == ':') {
+                host = rawHost.substring(0, close + 1)
+                rawHost.substring(close + 2).toIntOrNull()?.let {
+                    port = ProfileStore.normalizePort(it)
                 }
             }
-        }, "release-check").start()
+        } else {
+            val colon = rawHost.indexOf(':')
+            if (colon > 0 && colon == rawHost.lastIndexOf(':')) {
+                rawHost.substring(colon + 1).toIntOrNull()?.let {
+                    port = ProfileStore.normalizePort(it)
+                    host = rawHost.substring(0, colon)
+                }
+            }
+        }
+
+        val rawUser = userInput.text.toString().trim()
+        val slash = rawUser.indexOf('\\')
+        val domain = if (slash >= 0) rawUser.substring(0, slash) else ""
+        val user = if (slash >= 0) rawUser.substring(slash + 1) else rawUser
+        val pass = passInput.text.toString()
+        if (host.isEmpty() || user.isEmpty()) {
+            appendLog(getString(R.string.error_host_user_required))
+            return null
+        }
+
+        val selected = resolutionValues.getOrNull(resolutionSpinner.selectedItemPosition) ?: "auto"
+        val resolution = if (selected == "custom") {
+            val w = customWidthInput.text.toString().trim().toIntOrNull()
+            val h = customHeightInput.text.toString().trim().toIntOrNull()
+            if (w == null || h == null || w !in 320..4096 || h !in 240..4096) {
+                appendLog(getString(R.string.error_invalid_resolution))
+                return null
+            }
+            "${w}x${h}"
+        } else {
+            ProfileStore.normalizeResolution(selected)
+        }
+        return ConnectionSpec(host, port, domain, user, pass, resolution)
     }
 
-    private fun showThirdPartyLicenses() {
-        val notices = listOf(
-            "THIRD_PARTY_NOTICES.txt",
-            "FreeRDP-LICENSE.txt",
-            "OpenSSL-LICENSE.txt"
-        ).joinToString("\n\n") { file ->
-            assets.open("third_party/$file").bufferedReader().use { it.readText() }
+    private fun setResolution(value: String) {
+        val normalized = ProfileStore.normalizeResolution(value)
+        val presetIndex = resolutionValues.indexOf(normalized)
+        if (presetIndex >= 0) {
+            resolutionSpinner.setSelection(presetIndex)
+            return
         }
-        val content = TextView(this).apply {
-            text = notices
-            textSize = 12f
-            setTextIsSelectable(true)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+        val parts = normalized.split('x')
+        if (parts.size == 2) {
+            customWidthInput.setText(parts[0])
+            customHeightInput.setText(parts[1])
+            resolutionSpinner.setSelection(resolutionValues.indexOf("custom"))
+        } else {
+            resolutionSpinner.setSelection(0)
         }
-        val scroll = ScrollView(this).apply { addView(content) }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.open_source_licenses)
-            .setView(scroll)
-            .setPositiveButton(R.string.ok, null)
-            .show()
-    }
-
-    private fun fetchLatestRelease(): Pair<String, String> {
-        val connection = URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = UPDATE_TIMEOUT_MS
-            connection.readTimeout = UPDATE_TIMEOUT_MS
-            connection.requestMethod = "GET"
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.setRequestProperty("User-Agent", "WingRDP-Android")
-            if (connection.responseCode != HttpURLConnection.HTTP_OK)
-                throw IOException("GitHub returned HTTP ${connection.responseCode}")
-
-            val release = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            val tag = release.getString("tag_name").removePrefix("v")
-            if (!VERSION_PATTERN.matches(tag)) throw IOException("Invalid release version")
-            val url = release.getString("html_url")
-            if (!url.startsWith(RELEASE_PAGE_PREFIX)) throw IOException("Invalid release URL")
-            return tag to url
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun isNewerVersion(latest: String, current: String): Boolean {
-        fun parts(version: String) = version.split('.').map(String::toInt)
-        val latestParts = parts(latest)
-        val currentParts = parts(current.removePrefix("v"))
-        for (index in 0 until maxOf(latestParts.size, currentParts.size)) {
-            val latestPart = latestParts.getOrElse(index) { 0 }
-            val currentPart = currentParts.getOrElse(index) { 0 }
-            if (latestPart != currentPart) return latestPart > currentPart
-        }
-        return false
     }
 
     private fun applyProfile(p: ProfileStore.Profile) {
         hostInput.setText(p.host)
-        userInput.setText(p.user)
+        portInput.setText(p.port.toString())
+        userInput.setText(if (p.domain.isEmpty()) p.user else "${p.domain}\\${p.user}")
         passInput.setText(p.password)
         profileNameInput.setText(p.name)
+        setResolution(p.resolution)
     }
 
     private fun saveProfile() {
-        val host = hostInput.text.toString().trim()
-        val user = userInput.text.toString().trim()
-        val pass = passInput.text.toString()
-        if (host.isEmpty() || user.isEmpty()) {
-            appendLog(getString(R.string.error_host_user_required))
-            return
-        }
-        val name = profileNameInput.text.toString().trim().ifEmpty { host }
-        val p = ProfileStore.Profile(name, host, user, pass)
+        val spec = collectForm() ?: return
+        val name = profileNameInput.text.toString().trim().ifEmpty { spec.host }
+        val p = ProfileStore.Profile(
+            name = name,
+            host = spec.host,
+            port = spec.port,
+            domain = spec.domain,
+            user = spec.user,
+            password = spec.pass,
+            resolution = spec.resolution,
+        )
         val idx = profiles.indexOfFirst { it.name == name }
         if (idx >= 0)
             profiles[idx] = p
@@ -646,20 +672,19 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         appendLog(getString(R.string.log_profile_deleted, name))
     }
 
-    private fun beginConnect(host: String, user: String, pass: String) {
+    private fun beginConnect(spec: ConnectionSpec) {
         if (secondaryDisplay() == null) {
-            pendingRdpConnection = PendingRdpConnection(host, user, pass)
+            pendingRdpConnection = spec
             statusView.text = getString(R.string.status_waiting_for_swivel)
             return
         }
         pendingRdpConnection = null
-        startRdpConnection(host, user, pass)
+        startRdpConnection(spec)
     }
 
-    private fun startRdpConnection(host: String, user: String, pass: String) {
+    private fun startRdpConnection(spec: ConnectionSpec) {
         padLaunchedForSession = false
         setRdpImmersive(true)
-        // 全画面化: リモート解像度を SurfaceView の実サイズに合わせるため
         titleView.visibility = View.GONE
         statusView.visibility = View.GONE
         formScroll.visibility = View.GONE
@@ -668,15 +693,26 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         surfaceView.visibility = View.VISIBLE
 
         surfaceView.post {
-            val w = surfaceView.width
-            val h = surfaceView.height
-            if (w > 0 && h > 0) {
-                remoteW = w
-                remoteH = h
+            if (spec.resolution == ProfileStore.DEFAULT_RESOLUTION) {
+                val w = surfaceView.width
+                val h = surfaceView.height
+                if (w > 0 && h > 0) {
+                    remoteW = w
+                    remoteH = h
+                }
+            } else {
+                val parts = spec.resolution.split('x')
+                if (parts.size == 2) {
+                    parts[0].toIntOrNull()?.let { remoteW = it }
+                    parts[1].toIntOrNull()?.let { remoteH = it }
+                }
             }
-            appendLog(getString(R.string.log_connect_start, host, remoteW, remoteH))
+            cursorX = remoteW / 2
+            cursorY = remoteH / 2
+            cursorOverlay.setRemoteSize(remoteW, remoteH)
+            appendLog(getString(R.string.log_connect_start, spec.host, spec.port, remoteW, remoteH))
             surfaceView.holder.setFixedSize(remoteW, remoteH)
-            pendingConnect = { startSession(host, user, pass) }
+            pendingConnect = { startSession(spec) }
             if (surfaceView.holder.surface?.isValid == true) {
                 pendingConnect?.invoke()
                 pendingConnect = null
@@ -684,11 +720,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
     }
 
-    private fun startSession(host: String, user: String, pass: String) {
-        // FreeRDP の settings_new は HOME 等の環境変数を要求するため
-        // アプリの filesDir を渡して native 側で setenv する
-        val s = FreerdpSession(host, user, pass, remoteW, remoteH,
-            surfaceView.holder.surface, filesDir.absolutePath)
+    private fun startSession(spec: ConnectionSpec) {
+        val s = FreerdpSession(
+            spec.host, spec.port, spec.user, spec.pass, spec.domain,
+            remoteW, remoteH, surfaceView.holder.surface, filesDir.absolutePath,
+        )
         s.listener = this
         s.cursorListener = cursorOverlay
         cursorOverlay.hide()
@@ -696,7 +732,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         Thread { s.connect() }.start()
     }
 
-    /** 上画面タッチをリモート画面のマウスイベントに変換 */
+
     private fun handleSurfaceTouch(v: View, e: MotionEvent): Boolean {
         if (!displayTouchEnabled) return true
         val s = session ?: return false
@@ -718,7 +754,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         return true
     }
 
-    // ---- パッドイベントの転送 ----
 
     private fun handleInputEvent(s: FreerdpSession, o: JSONObject) {
         when (o.optString("t")) {
@@ -749,14 +784,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 s.sendButton(btn, o.optBoolean("down"))
             }
             "tapmod" -> {
-                // 修飾キーの単発発砲（Win 2 回押し = Win 単発）
                 val sc = o.optInt("sc")
                 val ext = o.optInt("e") == 1
                 s.sendKey(sc, true, ext)
                 s.sendKey(sc, false, ext)
             }
             "disconnect" -> {
-                // パッド側からの切断要求
                 appendLog(getString(R.string.log_disconnect_request))
                 runOnUiThread { session?.disconnect() }
             }
@@ -764,10 +797,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
     }
 
-    /**
-     * 修飾キーは物理キーの down/up として注入する:
-     * [Ctrl down] [Shift down] [K down] [K up] [Shift up] [Ctrl up]
-     */
+
     private fun applyKey(
         s: FreerdpSession, sc: Int, down: Boolean, ext: Boolean,
         ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean,
@@ -791,10 +821,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
     }
 
-    /**
-     * WingPad（別アプリ）のランチャー Activity をセカンド画面に直接起動する。
-     * WingPad 側は誤ってメイン画面で起動しても自己再配置するため保険が二重。
-     */
+
     private fun launchPadOnSecondary() {
         val secondary = secondaryDisplay()
             ?: run {
@@ -805,8 +832,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val cls = AppSettings.inputActivity(this).ifEmpty { DEFAULT_INPUT_ACTIVITY }
         val intent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
-            // NEW_TASK 必須: 付けないと WingRDP のタスクに積まれ、
-            // タスクごとセカンド画面へ移動してメイン画面の WingRDP が消える
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             setClassName(pkg, cls)
         }
@@ -827,7 +852,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         val pending = pendingRdpConnection
         if (secondary != null && pending != null && session == null) {
             pendingRdpConnection = null
-            startRdpConnection(pending.host, pending.user, pending.pass)
+            startRdpConnection(pending)
             return
         }
         if (secondary != null && session?.isConnected == true && !padLaunchedForSession)
@@ -910,7 +935,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onError(message: String) = runOnUiThread {
         statusView.text = getString(R.string.status_server_error, message)
-        statusView.setTextColor(Color.parseColor("#E37F7F"))
+        statusView.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.error))
     }
 
     private fun formatEvent(json: String): String {
@@ -925,12 +950,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                         if (o.optInt("a") == 1) append("Alt+")
                         if (o.optInt("w") == 1) append("Win+")
                     }
-                    "KEY  ${mods}sc=0x%02X ${if (o.optBoolean("down")) "↓" else "↑"}"
+                    "KEY ${mods}sc=0x%02X ${if (o.optBoolean("down")) "DOWN" else "UP"}"
                         .format(o.optInt("sc"))
                 }
                 "mouse" -> "MOUSE dx=${o.optInt("dx")} dy=${o.optInt("dy")}"
                 "tap" -> "TAP ${o.optString("btn")}"
-                "btn" -> "BTN ${o.optString("btn")} ${if (o.optBoolean("down")) "↓" else "↑"}"
+                "btn" -> "BTN ${o.optString("btn")} ${if (o.optBoolean("down")) "DOWN" else "UP"}"
                 "scroll" -> "SCROLL dx=${o.optInt("dx")} dy=${o.optInt("dy")}"
                 else -> json
             }
@@ -940,17 +965,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     companion object {
-        /** パッドの相対移動 → リモートカーソルの係数（実機で調整） */
+
         private const val SENSITIVITY = 2
         private const val TAG = "WingRDP"
         private const val REQ_SETTINGS = 1001
         private const val DEFAULT_INPUT_PACKAGE = "com.wingrdp.pad"
         private const val DEFAULT_INPUT_ACTIVITY = "com.wingrdp.pad.MainActivity"
-        private const val LATEST_RELEASE_API =
-            "https://api.github.com/repos/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/latest"
-        private const val RELEASE_PAGE_PREFIX =
-            "https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/"
-        private const val UPDATE_TIMEOUT_MS = 7000
-        private val VERSION_PATTERN = Regex("^\\d+(\\.\\d+)*$")
     }
 }

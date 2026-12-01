@@ -1,4 +1,5 @@
 package com.wingrdp.pad
+import androidx.core.content.ContextCompat
 
 import android.content.Context
 import android.graphics.Canvas
@@ -12,13 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.hypot
 
-/**
- * タッチパッド。
- * - 1 本指スライド: カーソル移動（右端のスクロール帯では縦スクロール）
- * - 軽タップ: 左クリック / 2 本指タップ: 右クリック
- * - 2 本指スライド: スクロール
- * - 長押し: 左ボタン押下（ドラッグ）
- */
+
 class TouchPadView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -33,13 +28,12 @@ class TouchPadView @JvmOverloads constructor(
 
     var listener: Listener? = null
 
-    /** 指の移動 → カーソル移動の係数（Phase 3 で加速カーブに置換） */
+
     var sensitivity = 1.8f
     var scrollFactor = 1.5f
 
     private val handler = Handler(Looper.getMainLooper())
 
-    // タッチ状態
     private var pointers = 0
     private var lastX = 0f
     private var lastY = 0f
@@ -53,7 +47,7 @@ class TouchPadView @JvmOverloads constructor(
     private var dragging = false
     private var longPressFired = false
     private var oneFingerScroll = false
-    private var multiTapDone = false /* 2 本指タップ判定済み: 後続 UP で左クリック誤発を防止 */
+    private var multiTapDone = false
 
     private val longPressRunnable = Runnable {
         if (pointers == 1 && totalDist < TAP_MAX_DIST) {
@@ -64,25 +58,25 @@ class TouchPadView @JvmOverloads constructor(
         }
     }
 
-    // ---- 描画 ----
-    private val bgPaint = Paint().apply { color = Color.parseColor("#1B1F26") }
+    // ---- 謠冗判 ----
+    private val bgPaint = Paint().apply { color = ContextCompat.getColor(context, R.color.touch_bg) }
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#313844")
+        color = ContextCompat.getColor(context, R.color.touch_lane)
         style = Paint.Style.STROKE
         strokeWidth = 3f
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#4C566A")
+        color = ContextCompat.getColor(context, R.color.key_pressed)
         textSize = 30f
         textAlign = Paint.Align.CENTER
     }
-    private val scrollLanePaint = Paint().apply { color = Color.parseColor("#20252D") }
+    private val scrollLanePaint = Paint().apply { color = ContextCompat.getColor(context, R.color.touch_scroll) }
     private val scrollDividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#3B4553")
+        color = ContextCompat.getColor(context, R.color.touch_lane_alt)
         strokeWidth = 3f
     }
     private val scrollLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#68778A")
+        color = ContextCompat.getColor(context, R.color.touch_handle)
         textSize = 22f
         textAlign = Paint.Align.CENTER
     }
@@ -98,7 +92,7 @@ class TouchPadView @JvmOverloads constructor(
         canvas.drawRect(laneLeft, 0f, width.toFloat(), height.toFloat(), scrollLanePaint)
         canvas.drawLine(laneLeft, 0f, laneLeft, height.toFloat(), scrollDividerPaint)
         val laneCenter = (laneLeft + width) / 2f
-        canvas.drawText("↕", laneCenter, height / 2f - 8f, scrollLabelPaint)
+        canvas.drawText("縦スクロール", laneCenter, height / 2f - 8f, scrollLabelPaint)
         canvas.drawText("SCROLL", laneCenter, height / 2f + 28f, scrollLabelPaint)
     }
 
@@ -120,7 +114,6 @@ class TouchPadView @JvmOverloads constructor(
             MotionEvent.ACTION_POINTER_DOWN -> {
                 pointers = 2
                 oneFingerScroll = false
-                // 長押しドラッグは 2 本目で中断
                 handler.removeCallbacks(longPressRunnable)
                 if (dragging) {
                     dragging = false
@@ -174,12 +167,10 @@ class TouchPadView @JvmOverloads constructor(
 
             MotionEvent.ACTION_POINTER_UP -> {
                 if (pointers == 2) {
-                    // 2 本指タップ判定（ほぼ動かず上げた場合）
                     if (totalDist < TAP_MAX_DIST && event.eventTime - downTime < TAP_MAX_TIME) {
                         listener?.onTap("right")
                         multiTapDone = true
                     }
-                    // 残った 1 本で再開
                     pointers = 1
                     val remain = if (event.actionIndex == 0) 1 else 0
                     lastX = event.getX(remain)

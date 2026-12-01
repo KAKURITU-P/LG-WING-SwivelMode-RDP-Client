@@ -1,4 +1,5 @@
 package com.wingrdp.pad
+import androidx.core.content.ContextCompat
 
 import android.app.ActivityOptions
 import android.content.Context
@@ -13,10 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
-/**
- * ランチャー Activity（メイン画面に表示）。
- * セカンド画面 (LG Wing の下液晶) を検出し、PadActivity をその画面に起動する。
- */
+
 class MainActivity : AppCompatActivity() {
 
     private lateinit var infoView: TextView
@@ -26,14 +24,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
 
-        // 誤爆対策: メイン画面で起動された場合、セカンド画面に自分を再起動して
-        // メイン画面側のインスタンスは即座に閉じる
         if (display?.displayId == Display.DEFAULT_DISPLAY && secondaryDisplay() != null) {
             val opts = ActivityOptions.makeBasic()
                 .setLaunchDisplayId(secondaryDisplay()!!.displayId)
-            // NEW_TASK で独立タスクとして再起動（呼び出し元タスクを連れて行かない）
             val restart = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(restart, opts.toBundle())
@@ -49,20 +45,20 @@ class MainActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#20242B"))
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.input_bg))
             setPadding(64, 64, 64, 64)
         }
 
         val title = TextView(this).apply {
             text = getString(R.string.launcher_title)
             textSize = 28f
-            setTextColor(Color.WHITE)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_strong))
             gravity = Gravity.CENTER
         }
 
         infoView = TextView(this).apply {
             textSize = 14f
-            setTextColor(Color.parseColor("#C9D4DC"))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
             gravity = Gravity.CENTER
             setPadding(0, 32, 0, 32)
         }
@@ -75,7 +71,7 @@ class MainActivity : AppCompatActivity() {
         val hint = TextView(this).apply {
             text = getString(R.string.launcher_hint)
             textSize = 12f
-            setTextColor(Color.parseColor("#7B8894"))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_hint))
             gravity = Gravity.CENTER
             setPadding(0, 32, 0, 0)
         }

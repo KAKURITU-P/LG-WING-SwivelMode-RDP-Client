@@ -1,4 +1,5 @@
 package com.wingrdp.pad
+import androidx.core.content.ContextCompat
 
 import android.content.Context
 import android.graphics.Canvas
@@ -13,14 +14,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 
-/**
- * 自前描画の JIS キーボード。
- * - 修飾キー (Ctrl/Shift/Alt/Win) は sticky トグル: タップで固定、通常キー押下で解除
- *   （Shift/Alt/Win は通常キー押下で自動解除。Ctrl は複合操作のため維持）
- * - Fn トグルでファンクション/編集キー レイヤーに切替
- * - 押しっぱなしでキーリピート
- * - 指を滑らせて隣キーへ移動可能
- */
+
 class KeyboardView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -29,13 +23,13 @@ class KeyboardView @JvmOverloads constructor(
     interface Listener {
         fun onKey(scancode: Int, mods: Mods, ext: Boolean)
         fun onUnicode(codePoint: Int)
-        /** 修飾キーのトグル解除（2 回押し）時に単発発砲するための通知 */
+
         fun onModTap(scancode: Int, ext: Boolean)
     }
 
     var listener: Listener? = null
 
-    /** status 行の Fn ボタンからレイヤーを切り替える */
+
     fun toggleFnMode() {
         cancelRepeat()
         fnMode = !fnMode
@@ -58,29 +52,29 @@ class KeyboardView @JvmOverloads constructor(
     private var symRunnable: Runnable? = null
     private var symFired = false
 
-    // ---- 描画 ----
-    private val bgPaint = Paint().apply { color = Color.parseColor("#20242B") }
-    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2E3440") }
-    private val keyPressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#4C566A") }
-    private val modifierPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#3B4252") }
-    private val modifierOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#5E81AC") }
-    private val capsOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#39AFC7") }
-    private val enterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#39AFC7") }
-    private val fnOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#B48EAD") }
+    // ---- 謠冗判 ----
+    private val bgPaint = Paint().apply { color = ContextCompat.getColor(context, R.color.input_bg) }
+    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.key) }
+    private val keyPressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.key_pressed) }
+    private val modifierPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.key_modifier) }
+    private val modifierOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.key_modifier_on) }
+    private val capsOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.key_accent) }
+    private val enterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.key_accent) }
+    private val fnOnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.key_fn) }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#434C5E")
+        color = ContextCompat.getColor(context, R.color.key_border)
         style = Paint.Style.STROKE
         strokeWidth = 1.5f
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#ECEFF4")
+        color = ContextCompat.getColor(context, R.color.key_text)
         textSize = 32f
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT
     }
     private val rect = RectF()
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#5E6B78")
+        color = ContextCompat.getColor(context, R.color.key_text_muted)
         textSize = LABEL_HINT_SIZE
         textAlign = Paint.Align.LEFT
     }
@@ -136,7 +130,6 @@ class KeyboardView @JvmOverloads constructor(
 
                 val cx = x + kw / 2
                 val cy = top + rowH / 2 - (labelPaint.descent() + labelPaint.ascent()) / 2
-                // 通常レイヤー時: 長押し記号を薄く左上表示（副ラベル、IME のスタイル）
                 if (!fnMode) {
                     val sym = key.symLabel
                     if (sym != null) {
@@ -148,8 +141,6 @@ class KeyboardView @JvmOverloads constructor(
                         canvas.drawText(sym, x + 8f, top + rowH * 0.3f, hintPaint)
                     }
                 }
-                // ラベルがキー幅を超える場合のみ縮小（下限あり、サイズの統一感を保つ）
-                // 0x29 は JIS では半角/全角、US ではバッククォートなので上書きしない
                 val keyLabel = key.label
                 labelPaint.textSize = LABEL_BASE_SIZE
                 val tw = labelPaint.measureText(keyLabel)
@@ -259,7 +250,6 @@ class KeyboardView @JvmOverloads constructor(
                     0x38 -> mods.alt = !mods.alt
                     0x5B -> mods.win = !mods.win
                 }
-                // 2 回押し（ON → OFF）で修飾キーを単発発砲（Win 2 回 = Win 単発）
                 if (wasOn)
                     listener?.onModTap(key.scancode, key.scancode in KeyLayout.EXT_KEYS)
             }
@@ -279,10 +269,6 @@ class KeyboardView @JvmOverloads constructor(
                 )
                 listener?.onKey(key.scancode, sendMods, ext)
                 if (key.scancode == CAPS_LOCK_SCANCODE) capsLockOn = !capsLockOn
-                // スマホ IME 風: 通常キーを打った後は Shift/Alt/Win を自動解除
-                // Win+D / Alt+Tab 等は一回きりの操作なので、押しっぱなしにすると
-                // 次のキーにも修飾キーが付いてしまう。Ctrl は Ctrl+C 等の
-                // 連続操作を可能にするため維持する。
                 mods.shift = false
                 mods.alt = false
                 mods.win = false
@@ -291,7 +277,6 @@ class KeyboardView @JvmOverloads constructor(
         invalidate()
     }
 
-    // ---- キーリピート ----
 
     private fun scheduleRepeat() {
         val key = currentKey() ?: return
@@ -314,7 +299,6 @@ class KeyboardView @JvmOverloads constructor(
         repeatRunnable = null
     }
 
-    // ---- 長押しで記号入力（副ラベルの記号）----
 
     private fun scheduleSym() {
         val key = currentKey() ?: return
@@ -328,7 +312,6 @@ class KeyboardView @JvmOverloads constructor(
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 symFired = true
                 listener?.onKey(symSc, Mods(shift = symShift), ext)
-                // 長押し記号も通常キー入力と同じく Shift/Alt/Win を自動解除する
                 mods.shift = false
                 mods.alt = false
                 mods.win = false

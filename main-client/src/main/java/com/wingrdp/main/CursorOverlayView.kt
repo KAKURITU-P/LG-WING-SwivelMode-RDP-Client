@@ -20,6 +20,8 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
     private var posX = 0f
     private var posY = 0f
     private var visible = false
+    private var remoteW = 0
+    private var remoteH = 0
 
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
@@ -27,7 +29,17 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
         if (!visible)
             return
         val bmp = cursor ?: return
-        canvas.drawBitmap(bmp, posX - hotX, posY - hotY, paint)
+        // リモート座標 → ビュー座標。自動解像度では 1:1 になる。
+        val sx = if (remoteW > 0) width.toFloat() / remoteW else 1f
+        val sy = if (remoteH > 0) height.toFloat() / remoteH else 1f
+        canvas.drawBitmap(bmp, posX * sx - hotX * sx, posY * sy - hotY * sy, paint)
+    }
+
+    /** Sets the remote desktop size used to scale cursor positions onto the view. */
+    fun setRemoteSize(w: Int, h: Int) {
+        remoteW = w
+        remoteH = h
+        postInvalidate()
     }
 
     fun setCursor(bitmap: Bitmap, hx: Int, hy: Int) {

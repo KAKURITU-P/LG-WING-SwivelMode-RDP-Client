@@ -12,8 +12,10 @@ import android.view.Surface
  */
 class FreerdpSession(
     val host: String,
+    val port: Int,
     val username: String,
     val password: String,
+    val domain: String,
     val width: Int,
     val height: Int,
     val surface: Surface,
@@ -40,7 +42,7 @@ class FreerdpSession(
         private set
 
     fun connect() {
-        val rc = nativeConnect(surface, host, username, password, width, height, dataDir)
+        val rc = nativeConnect(surface, host, port, username, password, domain, width, height, dataDir)
         if (rc != 0) {
             Log.e("WingRDP", "nativeConnect failed rc=$rc")
             onDisconnected("connect failed (rc=$rc)")
@@ -102,8 +104,10 @@ class FreerdpSession(
     private external fun nativeConnect(
         surface: Surface,
         host: String,
+        port: Int,
         username: String,
         password: String,
+        domain: String,
         width: Int,
         height: Int,
         dataDir: String,

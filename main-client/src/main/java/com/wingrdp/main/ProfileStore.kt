@@ -10,12 +10,35 @@ import org.json.JSONObject
 /** Stores connection profiles in Android Keystore backed encrypted preferences. */
 object ProfileStore {
 
+    const val DEFAULT_PORT = 3389
+    const val DEFAULT_RESOLUTION = "auto"
+
     data class Profile(
         val name: String,
         val host: String,
         val user: String,
         val password: String,
+        val port: Int = DEFAULT_PORT,
+        val domain: String = "",
+        val resolution: String = DEFAULT_RESOLUTION,
     )
+
+    /** Keeps values from older backups/profiles loadable. */
+    fun normalizePort(value: Int): Int = value.coerceIn(1, 65535)
+
+    /** Accepts "auto" or WxH within a sane range; anything else falls back to auto. */
+    fun normalizeResolution(value: String): String {
+        val v = value.trim()
+        if (v.equals(DEFAULT_RESOLUTION, ignoreCase = true)) return DEFAULT_RESOLUTION
+        val parts = v.split('x', 'X')
+        if (parts.size == 2) {
+            val w = parts[0].trim().toIntOrNull()
+            val h = parts[1].trim().toIntOrNull()
+            if (w != null && h != null && w in 320..4096 && h in 240..4096)
+                return "${w}x${h}"
+        }
+        return DEFAULT_RESOLUTION
+    }
 
     private const val SECURE_PREFS = "wingrdp_profiles_secure"
     private const val LEGACY_PREFS = "wingrdp_profiles"
@@ -36,8 +59,11 @@ object ProfileStore {
                 JSONObject().apply {
                     put("name", profile.name)
                     put("host", profile.host)
+                    put("port", profile.port)
                     put("user", profile.user)
+                    put("domain", profile.domain)
                     put("password", profile.password)
+                    put("resolution", profile.resolution)
                 }
             )
         }
@@ -81,10 +107,15 @@ object ProfileStore {
                 val profile = arr.getJSONObject(i)
                 out.add(
                     Profile(
-                        profile.optString("name"),
-                        profile.optString("host"),
-                        profile.optString("user"),
-                        profile.optString("password"),
+                        name = profile.optString("name"),
+                        host = profile.optString("host"),
+                        port = normalizePort(profile.optInt("port", DEFAULT_PORT)),
+                        user = profile.optString("user"),
+                        domain = profile.optString("domain", ""),
+                        password = profile.optString("password"),
+                        resolution = normalizeResolution(
+                            profile.optString("resolution", DEFAULT_RESOLUTION)
+                        ),
                     )
                 )
             }

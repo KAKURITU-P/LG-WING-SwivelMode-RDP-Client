@@ -17,8 +17,8 @@ android {
         applicationId = "com.wingrdp.pad"
         minSdk = 28
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.2.2"
+        versionCode = 13
+        versionName = "1.2.3"
     }
 
     compileOptions {
@@ -45,6 +45,16 @@ android {
             signingConfig = signingConfigs.getByName(
                 if (useDebugSigning || !hasReleaseSigning) "debug" else "release"
             )
+        }
+    }
+
+    // Obtainium tracks a stable asset name instead of version-stamped filenames.
+    applicationVariants.all {
+        outputs.all {
+            if (buildType.name == "release") {
+                (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+                    .outputFileName = "WingRDP-Input.apk"
+            }
         }
     }
 }

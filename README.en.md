@@ -2,7 +2,7 @@
 
 An RDP client for the LG Wing in swivel mode. It shows your Windows PC on the main display and a keyboard and touchpad on the secondary display.
 
-Latest release: [V1.1.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/latest)
+Latest release: [V1.2.3](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/latest)
 
 Display language and keyboard layout (JIS / US) can be changed in **Settings** in the Display app. By default they follow the device setting: Japanese devices get Japanese + JIS, all others get English + US.
 
@@ -19,7 +19,7 @@ This app expects the LG Wing secondary display.
 ## Connect
 
 1. Open **WingRDP (Display)**.
-2. Select a saved connection from **Connection presets**, or enter the host name/IP address, username, and password.
+2. Select a saved connection from **Connection presets**, or enter the host name/IP address (`host:port` is also accepted; 3389 by default), username (`DOMAIN\user` is also accepted), and password, then choose a remote resolution.
 3. To save a connection, enter a preset name and tap **Save connection**. Credentials are stored in encrypted storage on the phone.
 4. Tap **Connect**. The RDP connection starts once the lower display is detected, then the input app selected in **Settings** opens there (**WingRDP (Input)** when nothing is selected).
 
@@ -31,12 +31,14 @@ Open **Settings** in the Display app to change:
 
 - **Display language**: follow device / Japanese / English
 - **Keyboard layout**: follow device / JIS / US
-- **Auto-launch input app**: pick any installed app; the default launches WingRDP Input
-- **Backup**: export/import connection presets and the settings above as JSON
+- **Theme**: follow device / dark / light. Applied to both Display and WingRDP Input.
+- **Auto-launch input app**: add apps via **Add**, then choose from the default or your added apps; the default launches WingRDP Input
+- **Backup**: export/import connection presets (including port, domain and resolution) and the settings above as JSON
+- **App info**: **Check for updates** and **Open source licenses** live here
 
-Press **Save settings & return** to save and go back to the connection screen.
+**Connect** and **Save settings & return** use a light-blue primary button. Use **Back without saving** to discard changes.
 
-Language and layout are pushed to the input client with a `config` event. Reconnect the input app to apply changes (WingRDP Input reconnects when you leave Settings). A custom input app can be auto-launched on the lower display or started manually.
+Language, keyboard layout and theme are pushed to the input client with a `config` event. Reconnect the input app to apply changes (WingRDP Input reconnects when you leave Settings). A custom input app can be auto-launched on the lower display or started manually.
 
 ## Backup
 
@@ -73,13 +75,24 @@ See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving t
 
 ## Check for updates
 
-Tap **Check for updates** in the Display app. If a newer release is available, the official GitHub release page opens. Download and install both the Display and Input APKs when updating.
+Tap **Settings → App info → Check for updates** in the Display app. If a newer release is available, the official GitHub release page opens. Download and install both the Display and Input APKs when updating.
+
+### Automatic updates with Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) can track stable GitHub releases for you. Stable APK filenames are fixed without a version number: `WingRDP-Display.apk` and `WingRDP-Input.apk`.
+
+1. In Obtainium, add `https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client` as a GitHub source.
+2. Set the APK filter to `WingRDP-Display.apk` and register the Display app.
+3. Add the same URL again, set the APK filter to `WingRDP-Input.apk`, and register the Input app.
+4. Leave **Include prereleases** off so the debug crash-investigation builds are ignored.
+
+> Migrating from the old debug-key build still requires one manual step: export a backup first, uninstall both Display and Input, install the stable build, then import the backup (see [the signing key note](#install)).
 
 ## Troubleshooting
 
 - **Input opens on the main display**: Move it to the lower display, or reopen WingRDP Input from the app list while the phone is in swivel mode.
 - **No secondary display is found**: Put the LG Wing in swivel mode, then reopen the Display app.
-- **Cannot connect to the PC**: Check Remote Desktop settings, the host/IP, username and password, Windows Firewall, and LAN/VPN connectivity.
+- **Cannot connect to the PC**: Check Remote Desktop settings, the host and port (3389 by default), username and password, Windows Firewall, and LAN/VPN connectivity.
 - **APK update fails (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`)**: The signing key changed. Uninstall both Display and Input, then install the new APKs. Presets and settings are removed.
 
 ## Notes

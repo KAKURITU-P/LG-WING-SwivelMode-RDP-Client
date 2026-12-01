@@ -24,8 +24,11 @@ object BackupManager {
                 JSONObject().apply {
                     put("name", profile.name)
                     put("host", profile.host)
+                    put("port", profile.port)
+                    put("domain", profile.domain)
                     put("user", profile.user)
                     if (includePasswords) put("password", profile.password)
+                    put("resolution", profile.resolution)
                 }
             )
         }
@@ -33,8 +36,23 @@ object BackupManager {
         val settings = JSONObject().apply {
             put("uiLanguage", AppSettings.uiLanguage(context))
             put("keyboardLayout", AppSettings.keyboardLayout(context))
+            put("theme", AppSettings.theme(context))
             put("inputPackage", AppSettings.inputPackage(context))
             put("inputActivity", AppSettings.inputActivity(context))
+            put(
+                "inputApps",
+                JSONArray().apply {
+                    AppSettings.inputApps(context).forEach { app ->
+                        put(
+                            JSONObject().apply {
+                                put("label", app.label)
+                                put("packageName", app.packageName)
+                                put("activityName", app.activityName)
+                            },
+                        )
+                    }
+                },
+            )
         }
 
         return JSONObject().apply {
@@ -65,8 +83,15 @@ object BackupManager {
                 ProfileStore.Profile(
                     name = name,
                     host = host,
+                    port = ProfileStore.normalizePort(
+                        item.optInt("port", ProfileStore.DEFAULT_PORT)
+                    ),
+                    domain = item.optString("domain", ""),
                     user = item.optString("user"),
                     password = password,
+                    resolution = ProfileStore.normalizeResolution(
+                        item.optString("resolution", ProfileStore.DEFAULT_RESOLUTION)
+                    ),
                 )
             )
         }
@@ -81,8 +106,38 @@ object BackupManager {
                 context,
                 settings.optString("keyboardLayout", AppSettings.FOLLOW_SYSTEM),
             )
+            AppSettings.setTheme(
+                context,
+                settings.optString("theme", AppSettings.FOLLOW_SYSTEM),
+            )
             AppSettings.setInputPackage(context, settings.optString("inputPackage", ""))
             AppSettings.setInputActivity(context, settings.optString("inputActivity", ""))
+            val apps = JSONArray()
+            settings.optJSONArray("inputApps")?.let { saved ->
+                for (i in 0 until saved.length()) {
+                    val item = saved.optJSONObject(i) ?: continue
+                    val packageName = item.optString("packageName")
+                    if (packageName.isEmpty()) continue
+                    apps.put(
+                        JSONObject().apply {
+                            put("label", item.optString("label", packageName))
+                            put("packageName", packageName)
+                            put("activityName", item.optString("activityName"))
+                        },
+                    )
+                }
+            }
+            AppSettings.setInputApps(
+                context,
+                (0 until apps.length()).map { i ->
+                    val item = apps.getJSONObject(i)
+                    AppSettings.InputApp(
+                        label = item.getString("label"),
+                        packageName = item.getString("packageName"),
+                        activityName = item.getString("activityName"),
+                    )
+                },
+            )
         }
 
         return Imported(imported.size, hadPasswords)

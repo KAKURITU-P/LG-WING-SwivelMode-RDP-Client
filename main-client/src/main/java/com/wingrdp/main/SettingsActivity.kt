@@ -1,16 +1,24 @@
 package com.wingrdp.main
 
+import androidx.core.content.ContextCompat
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.format.DateFormat
+import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
+import android.widget.Filter
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -23,18 +31,12 @@ import java.util.Date
 /** Display-side settings: UI language, keyboard layout and auto-launched input app. */
 class SettingsActivity : AppCompatActivity() {
 
-    private data class AppEntry(
-        val label: String,
-        val packageName: String,
-        val activityName: String,
-    ) {
-        override fun toString(): String = label
-    }
-
     private lateinit var languageSpinner: Spinner
     private lateinit var layoutSpinner: Spinner
     private lateinit var inputAppSpinner: Spinner
-    private lateinit var apps: List<AppEntry>
+    private lateinit var themeSpinner: Spinner
+    private lateinit var apps: List<AppSettings.InputApp>
+    private val addedApps = mutableListOf<AppSettings.InputApp>()
     private var pendingBackupJson: String? = null
 
     private val exportBackupLauncher =
@@ -87,6 +89,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
 
         val languageValues = listOf(
@@ -99,18 +102,40 @@ class SettingsActivity : AppCompatActivity() {
             AppSettings.LAYOUT_JIS,
             AppSettings.LAYOUT_US,
         )
+        val themeValues = listOf(
+            AppSettings.FOLLOW_SYSTEM,
+            AppSettings.THEME_DARK,
+            AppSettings.THEME_LIGHT,
+        )
         apps = installedApps()
+        addedApps.addAll(AppSettings.inputApps(this))
+        // Old backups stored only the selected package. Keep that choice visible
+        // as a registered app so it can still be selected or removed.
+        val currentPackage = AppSettings.inputPackage(this)
+        if (currentPackage.isNotEmpty() && addedApps.none { it.packageName == currentPackage }) {
+            val found = apps.firstOrNull { it.packageName == currentPackage }
+            addedApps.add(
+                found?.let {
+                    AppSettings.InputApp(it.label, it.packageName, it.activityName)
+                } ?: AppSettings.InputApp(
+                    currentPackage,
+                    currentPackage,
+                    AppSettings.inputActivity(this),
+                ),
+            )
+            AppSettings.setInputApps(this, addedApps)
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#101418"))
+            setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.app_bg))
             setPadding(dp(24), dp(24), dp(24), dp(24))
         }
 
         root.addView(TextView(this).apply {
             text = getString(R.string.settings_title)
             textSize = 20f
-            setTextColor(Color.WHITE)
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_strong))
             setPadding(0, 0, 0, dp(12))
         })
 
@@ -134,30 +159,71 @@ class SettingsActivity : AppCompatActivity() {
         )
         root.addView(field(getString(R.string.settings_keyboard_layout), layoutSpinner))
 
-        val appLabels = listOf(getString(R.string.settings_input_default)) + apps.map { it.toString() }
-        val appIndex = apps.indexOfFirst { it.packageName == AppSettings.inputPackage(this) } + 1
-        inputAppSpinner = spinner(appLabels, appIndex.coerceAtLeast(0))
+        themeSpinner = spinner(
+            listOf(
+                getString(R.string.settings_theme_follow),
+                getString(R.string.settings_theme_dark),
+                getString(R.string.settings_theme_light),
+            ),
+            themeValues.indexOf(AppSettings.theme(this)).coerceAtLeast(0),
+        )
+        root.addView(field(getString(R.string.settings_theme), themeSpinner))
+
+        inputAppSpinner = spinner(inputAppLabels(), 0)
+        refreshInputApps(AppSettings.inputPackage(this))
         root.addView(field(getString(R.string.settings_input_app), inputAppSpinner))
+
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+            addView(actionButton(getString(R.string.settings_input_add), { showAddAppDialog() }),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(actionButton(
+                getString(R.string.settings_input_remove), { showRemoveAppDialog() }, alt = true,
+            ),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    setMargins(dp(8), 0, 0, 0)
+                })
+        })
 
         root.addView(TextView(this).apply {
             text = getString(R.string.settings_input_hint)
             textSize = 13f
-            setTextColor(Color.parseColor("#7B8894"))
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_hint))
             setPadding(dp(4), dp(12), dp(4), dp(24))
         })
 
         root.addView(TextView(this).apply {
             text = getString(R.string.settings_backup)
             textSize = 16f
-            setTextColor(Color.parseColor("#B8D8FF"))
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.label))
             setPadding(0, dp(16), 0, 0)
         })
-        root.addView(actionButton(getString(R.string.backup_export)) { confirmExportBackup() })
-        root.addView(actionButton(getString(R.string.backup_import)) {
-            importBackupLauncher.launch(arrayOf("application/json", "*/*"))
-        })
+        root.addView(actionButton(getString(R.string.backup_export), { confirmExportBackup() }))
+        root.addView(actionButton(
+            getString(R.string.backup_import), {
+                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+            }, alt = true,
+        ))
 
-        root.addView(actionButton(getString(R.string.settings_save)) {
+        root.addView(TextView(this).apply {
+            text = getString(R.string.settings_app_info)
+            textSize = 16f
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.label))
+            setPadding(0, dp(16), 0, 0)
+        })
+        val updateButton = actionButton(getString(R.string.check_updates), {})
+        updateButton.setOnClickListener {
+            AppInfoDialogs.checkForUpdates(this@SettingsActivity, updateButton)
+        }
+        root.addView(updateButton)
+        root.addView(actionButton(
+            getString(R.string.open_source_licenses), {
+                AppInfoDialogs.showThirdPartyLicenses(this@SettingsActivity)
+            }, alt = true,
+        ))
+
+        root.addView(primaryButton(getString(R.string.settings_save)) {
             AppSettings.setUiLanguage(
                 this@SettingsActivity,
                 languageValues[languageSpinner.selectedItemPosition],
@@ -166,25 +232,31 @@ class SettingsActivity : AppCompatActivity() {
                 this@SettingsActivity,
                 layoutValues[layoutSpinner.selectedItemPosition],
             )
+            AppSettings.setTheme(
+                this@SettingsActivity,
+                themeValues[themeSpinner.selectedItemPosition],
+            )
             val pos = inputAppSpinner.selectedItemPosition
             if (pos == 0) {
                 AppSettings.setInputPackage(this@SettingsActivity, "")
                 AppSettings.setInputActivity(this@SettingsActivity, "")
             } else {
-                val app = apps[pos - 1]
+                val app = addedApps[pos - 1]
                 AppSettings.setInputPackage(this@SettingsActivity, app.packageName)
                 AppSettings.setInputActivity(this@SettingsActivity, app.activityName)
             }
+            AppSettings.setInputApps(this@SettingsActivity, addedApps)
             Toast.makeText(applicationContext, R.string.settings_saved, Toast.LENGTH_SHORT).show()
             setResult(RESULT_OK)
             finish()
         })
+        root.addView(actionButton(getString(R.string.settings_discard), {
+            setResult(RESULT_CANCELED)
+            finish()
+        }))
 
-        // 横画面やソフトキーボード表示時でも全項目に到達できるようスクロール可能にする。
-        // 縦画面で中身より高さが余ると ScrollView の背景（Theme.Light の白）が
-        // 見えてしまうため、背景を root と同じ暗色にして全領域を埋める。
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#101418"))
+            setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.app_bg))
             isFillViewport = true
             addView(root, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -222,33 +294,62 @@ class SettingsActivity : AppCompatActivity() {
             AppSettings.LAYOUT_JIS,
             AppSettings.LAYOUT_US,
         )
+        val themeValues = listOf(
+            AppSettings.FOLLOW_SYSTEM,
+            AppSettings.THEME_DARK,
+            AppSettings.THEME_LIGHT,
+        )
         languageSpinner.setSelection(
             languageValues.indexOf(AppSettings.uiLanguage(this)).coerceAtLeast(0)
         )
         layoutSpinner.setSelection(
             layoutValues.indexOf(AppSettings.keyboardLayout(this)).coerceAtLeast(0)
         )
-        val appIndex = apps.indexOfFirst { it.packageName == AppSettings.inputPackage(this) } + 1
-        inputAppSpinner.setSelection(appIndex.coerceAtLeast(0))
+        themeSpinner.setSelection(
+            themeValues.indexOf(AppSettings.theme(this)).coerceAtLeast(0)
+        )
+        addedApps.clear()
+        addedApps.addAll(AppSettings.inputApps(this))
+        refreshInputApps(AppSettings.inputPackage(this))
     }
 
-    private fun actionButton(label: String, onClick: () -> Unit) = Button(this).apply {
+    private fun actionButton(label: String, onClick: () -> Unit, alt: Boolean = false) =
+        Button(this).apply {
+            text = label
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_strong))
+            setBackgroundColor(ContextCompat.getColor(
+                this@SettingsActivity,
+                if (alt) R.color.button_alt else R.color.button,
+            ))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setOnClickListener { onClick() }
+        }
+
+    /** Primary actions use a light blue background so they stand out from secondary buttons. */
+    private fun primaryButton(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
-        textSize = 14f
-        setTextColor(Color.WHITE)
-        setBackgroundColor(Color.parseColor("#2E3440"))
-        setPadding(dp(16), dp(12), dp(16), dp(12))
+        textSize = 15f
+        setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.button_text))
+        setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.accent))
+        setPadding(dp(16), dp(14), dp(16), dp(14))
         setOnClickListener { onClick() }
     }
 
-    private fun installedApps(): List<AppEntry> {
+    private fun installedApps(): List<AppSettings.InputApp> {
         val pm = packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         @Suppress("DEPRECATION")
         val infos = pm.queryIntentActivities(intent, 0)
         return infos.asSequence()
             .filter { it.activityInfo.packageName != packageName }
-            .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.name) }
+            .map {
+                AppSettings.InputApp(
+                    it.loadLabel(pm).toString(),
+                    it.activityInfo.packageName,
+                    it.activityInfo.name,
+                )
+            }
             .sortedBy { it.label }
             .distinctBy { it.packageName }
             .toList()
@@ -260,7 +361,7 @@ class SettingsActivity : AppCompatActivity() {
         addView(TextView(this@SettingsActivity).apply {
             text = label
             textSize = 14f
-            setTextColor(Color.parseColor("#B8D8FF"))
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.label))
         })
         addView(control, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -269,37 +370,194 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun spinner(entries: List<String>, selected: Int) = Spinner(this).apply {
-        // 既定の ArrayAdapter は黒文字のため、ダーク背景でも読める色に上書きする
-        adapter = object : ArrayAdapter<String>(
-            this@SettingsActivity,
-            android.R.layout.simple_spinner_item,
-            entries,
-        ) {
-            init {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            }
+        background = boxBackground()
+        setPadding(dp(12), dp(10), dp(28), dp(10))
+        minimumHeight = dp(48)
+        adapter = stringAdapter(entries)
+        setSelection(selected)
+    }
 
+    /** Shared square-cornered box style for form controls. */
+    private fun boxBackground(
+        fill: Int = R.color.surface,
+        stroke: Int = R.color.border,
+    ) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(ContextCompat.getColor(this@SettingsActivity, fill))
+        setStroke(dp(1), ContextCompat.getColor(this@SettingsActivity, stroke))
+        cornerRadius = 0f
+    }
+
+    private fun stringAdapter(entries: List<String>) = object : ArrayAdapter<String>(
+        this@SettingsActivity,
+        android.R.layout.simple_spinner_item,
+        entries,
+    ) {
+        init {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+
+        override fun getView(
+            position: Int,
+            convertView: View?,
+            parent: ViewGroup,
+        ): View = (super.getView(position, convertView, parent) as TextView).apply {
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_strong))
+            setPadding(dp(4), dp(8), dp(28), dp(8))
+        }
+
+        override fun getDropDownView(
+            position: Int,
+            convertView: View?,
+            parent: ViewGroup,
+        ): View = (super.getDropDownView(position, convertView, parent) as TextView).apply {
+            setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.surface))
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_strong))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+    }
+
+    private fun inputAppLabels(): List<String> =
+        listOf(getString(R.string.settings_input_default)) + addedApps.map { it.label }
+
+    /** Rebuild the short selector so it only contains the default + registered apps. */
+    private fun refreshInputApps(selectedPackage: String) {
+        inputAppSpinner.adapter = stringAdapter(inputAppLabels())
+        val index = if (selectedPackage.isEmpty()) 0 else
+            addedApps.indexOfFirst { it.packageName == selectedPackage } + 1
+        inputAppSpinner.setSelection(index.coerceAtLeast(0))
+    }
+
+    private fun appListAdapter(items: List<AppSettings.InputApp>) =
+        object : ArrayAdapter<AppSettings.InputApp>(
+            this@SettingsActivity,
+            android.R.layout.simple_list_item_1,
+            items.toMutableList(),
+        ) {
             override fun getView(
                 position: Int,
                 convertView: View?,
                 parent: ViewGroup,
             ): View = (super.getView(position, convertView, parent) as TextView).apply {
                 textSize = 14f
-                setTextColor(Color.parseColor("#F1F5F9"))
-                setPadding(dp(4), dp(8), dp(28), dp(8))
+                setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_strong))
+                setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.surface))
+                setPadding(dp(12), dp(12), dp(12), dp(12))
             }
 
-            override fun getDropDownView(
-                position: Int,
-                convertView: View?,
-                parent: ViewGroup,
-            ): View = (super.getDropDownView(position, convertView, parent) as TextView).apply {
-                setBackgroundColor(Color.parseColor("#202B36"))
-                setTextColor(Color.parseColor("#F1F5F9"))
-                setPadding(dp(16), dp(12), dp(16), dp(12))
+            override fun getFilter(): Filter = object : Filter() {
+                override fun performFiltering(constraint: CharSequence?): FilterResults {
+                    val query = constraint?.toString()?.trim().orEmpty()
+                    val filtered = if (query.isEmpty()) items else items.filter {
+                        it.label.contains(query, true) || it.packageName.contains(query, true)
+                    }
+                    return FilterResults().apply {
+                        values = filtered
+                        count = filtered.size
+                    }
+                }
+
+                @Suppress("UNCHECKED_CAST")
+                override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
+                    clear()
+                    addAll((results?.values as? List<AppSettings.InputApp>) ?: emptyList())
+                    notifyDataSetChanged()
+                }
             }
         }
-        setSelection(selected)
+
+    private fun dialogListView(adapter: ArrayAdapter<*>) = ListView(this).apply {
+        setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.surface))
+        dividerHeight = 0
+        this.adapter = adapter
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(320),
+        )
+    }
+
+    private fun showAddAppDialog() {
+        val adapter = appListAdapter(apps)
+        val search = EditText(this).apply {
+            hint = getString(R.string.settings_input_search)
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_strong))
+            setHintTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_hint))
+            setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.surface))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    adapter.filter.filter(s)
+                }
+            })
+        }
+        val list = dialogListView(adapter)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.surface))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            addView(search, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ))
+            addView(list)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.settings_input_add)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        list.onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
+            val app = adapter.getItem(position) ?: return@OnItemClickListener
+            if (addedApps.none { it.packageName == app.packageName }) {
+                addedApps.add(app)
+                Toast.makeText(
+                    this,
+                    getString(R.string.settings_input_added, app.label),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            refreshInputApps(app.packageName)
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
+    private fun showRemoveAppDialog() {
+        if (addedApps.isEmpty()) {
+            Toast.makeText(this, R.string.settings_input_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val adapter = appListAdapter(addedApps)
+        val list = dialogListView(adapter)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.surface))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            addView(list)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.settings_input_remove)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        list.onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
+            val app = adapter.getItem(position) ?: return@OnItemClickListener
+            val current = inputAppSpinner.selectedItemPosition
+            val currentPackage = if (current <= 0) "" else
+                addedApps.getOrNull(current - 1)?.packageName.orEmpty()
+            addedApps.removeAll { it.packageName == app.packageName }
+            refreshInputApps(if (currentPackage == app.packageName) "" else currentPackage)
+            Toast.makeText(
+                this,
+                getString(R.string.settings_input_removed, app.label),
+                Toast.LENGTH_SHORT,
+            ).show()
+            dialog.dismiss()
+        }
+        dialog.show()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

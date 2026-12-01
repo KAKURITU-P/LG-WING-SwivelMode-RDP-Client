@@ -1,4 +1,5 @@
 package com.wingrdp.pad
+import androidx.core.content.ContextCompat
 
 import android.content.Context
 import android.graphics.Color
@@ -12,10 +13,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 
-/**
- * セカンド画面に表示される入力パッド本体。
- * 上半分: キーボード / 下半分: タッチパッド。
- */
+
 class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Listener {
 
     private lateinit var statusView: TextView
@@ -32,6 +30,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
         android.util.Log.d("WingPad", "PadActivity onCreate displayId=${display?.displayId}")
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -87,7 +86,6 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
                     View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             }
         } catch (e: Exception) {
-            // セカンド画面では system bar の非表示が未対応の場合がある
             android.util.Log.w("WingPad", "immersive unavailable: ${e.message}")
         }
     }
@@ -95,23 +93,23 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#20242B"))
+            setBackgroundColor(ContextCompat.getColor(this@PadActivity, R.color.input_bg))
         }
 
         statusView = TextView(this).apply {
             text = getString(R.string.status_starting, displayIdLabel)
             textSize = 11f
-            setTextColor(Color.parseColor("#7FE3A0"))
+            setTextColor(ContextCompat.getColor(this@PadActivity, R.color.success))
             setPadding(16, 8, 16, 8)
         }
 
         val disconnectButton = android.widget.TextView(this).apply {
             text = getString(R.string.disconnect)
             textSize = 12f
-            setTextColor(Color.WHITE)
+            setTextColor(ContextCompat.getColor(this@PadActivity, R.color.key_text))
             gravity = android.view.Gravity.CENTER
             setPadding(28, 14, 28, 14)
-            setBackgroundColor(Color.parseColor("#2E3440"))
+            setBackgroundColor(ContextCompat.getColor(this@PadActivity, R.color.key))
             setOnClickListener {
                 client.send(EventJson.disconnect())
                 statusView.text = getString(R.string.disconnect_sent, displayIdLabel)
@@ -120,7 +118,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
 
         displayTouchButton = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.WHITE)
+            setTextColor(ContextCompat.getColor(this@PadActivity, R.color.key_text))
             gravity = android.view.Gravity.CENTER
             setPadding(12, 14, 12, 14)
             setOnClickListener { setDisplayTouchEnabled(!displayTouchEnabled) }
@@ -140,7 +138,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
 
         hapticsButton = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.WHITE)
+            setTextColor(ContextCompat.getColor(this@PadActivity, R.color.key_text))
             gravity = android.view.Gravity.CENTER
             setPadding(16, 14, 16, 14)
             setOnClickListener { setHapticsEnabled(!hapticsEnabled) }
@@ -168,7 +166,6 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         }
 
         root.addView(statusRow)
-        // 下画面 1080x1240: キーボード 6 割 / パッド 4 割
         root.addView(keyboard, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.5f
         ))
@@ -192,9 +189,9 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         button.text = getString(
             if (hapticsEnabled) R.string.haptics_on else R.string.haptics_off
         )
-        button.setTextColor(Color.WHITE)
+        button.setTextColor(ContextCompat.getColor(this@PadActivity, R.color.key_text))
         button.setBackgroundColor(
-            if (hapticsEnabled) Color.parseColor("#5E81AC") else Color.parseColor("#2E3440")
+            if (hapticsEnabled) ContextCompat.getColor(this@PadActivity, R.color.key_modifier_on) else ContextCompat.getColor(this@PadActivity, R.color.key)
         )
     }
 
@@ -211,9 +208,9 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         displayTouchButton.text = getString(
             if (displayTouchEnabled) R.string.display_touch_on else R.string.display_touch_off
         )
-        displayTouchButton.setTextColor(Color.WHITE)
+        displayTouchButton.setTextColor(ContextCompat.getColor(this@PadActivity, R.color.key_text))
         displayTouchButton.setBackgroundColor(
-            if (displayTouchEnabled) Color.parseColor("#5E81AC") else Color.parseColor("#2E3440")
+            if (displayTouchEnabled) ContextCompat.getColor(this@PadActivity, R.color.key_modifier_on) else ContextCompat.getColor(this@PadActivity, R.color.key)
         )
     }
 
@@ -229,15 +226,19 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             if (event.optString("t") != "config") return
             val language = event.optString("uiLanguage", LocaleHelper.FOLLOW_SYSTEM)
             val layout = event.optString("keyboardLayout", "")
+            val theme = event.optString("theme", "")
             val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
             val languageChanged = language != LocaleHelper.uiLanguage(this)
+            val themeChanged = theme != prefs.getString(ThemeHelper.KEY_THEME, "")
             prefs.edit()
                 .putString(LocaleHelper.KEY_UI_LANGUAGE, language)
                 .putString(KEY_KEYBOARD_LAYOUT, layout)
+                .putString(ThemeHelper.KEY_THEME, theme)
                 .apply()
             runOnUiThread {
                 keyboard.keyboardLayout = layout
-                if (languageChanged) recreate()
+                if (themeChanged) ThemeHelper.apply(this)
+                else if (languageChanged) recreate()
             }
         } catch (e: Exception) {
             android.util.Log.e("WingPad", "config parse: ${e.message}")

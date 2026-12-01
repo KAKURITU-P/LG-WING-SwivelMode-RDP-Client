@@ -1,6 +1,7 @@
 package com.wingrdp.main
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -15,12 +16,25 @@ object AppSettings {
     const val LANGUAGE_ENGLISH = "en"
     const val LAYOUT_JIS = "jis"
     const val LAYOUT_US = "us"
+    const val THEME_DARK = "dark"
+    const val THEME_LIGHT = "light"
 
     private const val PREFS = "wingrdp_settings"
     private const val KEY_UI_LANGUAGE = "ui_language"
     private const val KEY_KEYBOARD_LAYOUT = "keyboard_layout"
+    private const val KEY_THEME = "theme"
     private const val KEY_INPUT_PACKAGE = "input_package"
     private const val KEY_INPUT_ACTIVITY = "input_activity"
+    private const val KEY_INPUT_APPS = "input_apps"
+
+    /** An input app the user explicitly registered in Display settings. */
+    data class InputApp(
+        val label: String,
+        val packageName: String,
+        val activityName: String,
+    ) {
+        override fun toString(): String = label
+    }
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -37,6 +51,13 @@ object AppSettings {
     fun setKeyboardLayout(context: Context, value: String) =
         prefs(context).edit().putString(KEY_KEYBOARD_LAYOUT, value).commit()
 
+    /** Empty follows the system night mode; otherwise "dark" or "light". */
+    fun theme(context: Context): String =
+        prefs(context).getString(KEY_THEME, FOLLOW_SYSTEM) ?: FOLLOW_SYSTEM
+
+    fun setTheme(context: Context, value: String) =
+        prefs(context).edit().putString(KEY_THEME, value).commit()
+
     /** Empty means fall back to the bundled WingRDP Input app. */
     fun inputPackage(context: Context): String =
         prefs(context).getString(KEY_INPUT_PACKAGE, "") ?: ""
@@ -51,11 +72,47 @@ object AppSettings {
     fun setInputActivity(context: Context, value: String) =
         prefs(context).edit().putString(KEY_INPUT_ACTIVITY, value).commit()
 
+    /** Apps shown in the auto-launch selector (the default entry is implicit). */
+    fun inputApps(context: Context): List<InputApp> {
+        val raw = prefs(context).getString(KEY_INPUT_APPS, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { i ->
+                val item = array.optJSONObject(i) ?: return@mapNotNull null
+                val packageName = item.optString("packageName")
+                if (packageName.isEmpty()) null else InputApp(
+                    label = item.optString("label", packageName).ifEmpty { packageName },
+                    packageName = packageName,
+                    activityName = item.optString("activityName"),
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun setInputApps(context: Context, apps: List<InputApp>) =
+        prefs(context).edit().putString(
+            KEY_INPUT_APPS,
+            JSONArray().apply {
+                apps.forEach { app ->
+                    put(
+                        JSONObject().apply {
+                            put("label", app.label)
+                            put("packageName", app.packageName)
+                            put("activityName", app.activityName)
+                        },
+                    )
+                }
+            }.toString(),
+        ).commit()
+
     /** Sent to the input client immediately after it connects. */
     fun configJson(context: Context): String = JSONObject().apply {
         put("t", "config")
         put("v", 1)
         put("uiLanguage", uiLanguage(context))
         put("keyboardLayout", keyboardLayout(context))
+        put("theme", theme(context))
     }.toString()
 }

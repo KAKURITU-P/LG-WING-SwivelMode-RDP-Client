@@ -35,6 +35,19 @@
 - 縦画面の「詳細設定」で、項目の下に白い空白が表示される問題を修正しました（ScrollView の背景を暗色に統一）
 - 「設定を保存」ボタンを「設定を保存して戻る」に変更し、保存時にトーストを表示するようにしました
 
+### v1.2.3（v1.2.2 から上書き更新可）
+
+- ホスト欄で `host:port` 形式をサポートしました（省略時は 3389）
+- ユーザー名に `DOMAIN\user` を入力すると、ドメインとユーザー名に分解して渡します
+- リモート解像度を「自動／1920×1080／1600×900／1280×720／任意」から選べるようにしました
+- 接続先プリセットとバックアップにポート・ドメイン・解像度を含めました（旧データもそのまま読み込めます）
+- 詳細設定からテーマを「端末に合わせる／ダークモード／ホワイトモード」に切り替えられるようにしました（Display と WingRDP Input の両方に適用）
+- 「更新を確認」と「オープンソースライセンス」を詳細設定の「アプリ情報」へ移動しました
+- 詳細設定に「保存せずに戻る」を追加し、「接続」と「設定を保存して戻る」を水色の強調ボタンにしました
+- 接続画面の「接続先プリセット」を詳細設定と同じボックスデザインに揃えました
+- 自動起動する入力アプリを「既定＋追加したアプリ」から選べるようにし、追加／削除ボタンで管理できるようにしました
+- 安定版 APK のファイル名を `WingRDP-Display.apk` / `WingRDP-Input.apk` に固定し、Obtainium での自動更新に対応しました
+
 ## English
 
 ### v1.1.1 (bridge release / signed with the old debug key)
@@ -68,3 +81,16 @@
 
 - Fixed a white blank area below the settings items in portrait mode by giving the ScrollView the same dark background and filling the viewport.
 - Renamed **Save settings** to **Save settings & return** and added a save confirmation toast.
+
+### v1.2.3 (in-place update from v1.2.2)
+
+- Added `host:port` support in the host field (3389 when omitted).
+- `DOMAIN\user` in the username field is split into domain and user before connecting.
+- Added remote resolution presets: Auto / 1920×1080 / 1600×900 / 1280×720 / Custom.
+- Connection presets and backups now include port, domain and resolution; older data still loads.
+- Added a theme selector in Settings: Follow device / Dark / Light, applied to both Display and WingRDP Input.
+- Moved **Check for updates** and **Open source licenses** into **App info** in Settings.
+- Added **Back without saving** and made **Connect** and **Save settings & return** light-blue primary buttons.
+- Matched the connection preset selector to the boxed design used in Settings.
+- Auto-launch input apps can now be chosen from the default plus registered apps, with Add/Remove buttons.
+- Stable APK filenames are fixed to `WingRDP-Display.apk` and `WingRDP-Input.apk` for Obtainium updates.

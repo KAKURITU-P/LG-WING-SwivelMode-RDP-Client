@@ -600,9 +600,9 @@ static void* session_thread(void* arg)
 
 JNIEXPORT jint JNICALL
 Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jobject surface,
-                                                   jstring host, jstring username,
-                                                   jstring password, jint width, jint height,
-                                                   jstring dataDir)
+                                                   jstring host, jint port, jstring username,
+                                                   jstring password, jstring domain,
+                                                   jint width, jint height, jstring dataDir)
 {
     /* FreeRDP の settings_new は HOME / XDG_* 環境変数を要求する。
      * Android アプリプロセスにはこれらが無いため、アプリの filesDir を設定する。 */
@@ -712,9 +712,12 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
         const char* jh = (*env)->GetStringUTFChars(env, host, NULL);
         const char* ju = (*env)->GetStringUTFChars(env, username, NULL);
         const char* jp = (*env)->GetStringUTFChars(env, password, NULL);
+        const char* jd = domain ? (*env)->GetStringUTFChars(env, domain, NULL) : NULL;
         freerdp_settings_set_string(s, FreeRDP_ServerHostname, jh);
+        freerdp_settings_set_uint32(s, FreeRDP_ServerPort, (UINT32)port);
         freerdp_settings_set_string(s, FreeRDP_Username, ju);
         freerdp_settings_set_string(s, FreeRDP_Password, jp);
+        freerdp_settings_set_string(s, FreeRDP_Domain, jd ? jd : "");
         freerdp_settings_set_uint32(s, FreeRDP_DesktopWidth, (UINT32)width);
         freerdp_settings_set_uint32(s, FreeRDP_DesktopHeight, (UINT32)height);
         freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
@@ -722,6 +725,7 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
         (*env)->ReleaseStringUTFChars(env, host, jh);
         (*env)->ReleaseStringUTFChars(env, username, ju);
         (*env)->ReleaseStringUTFChars(env, password, jp);
+        if (jd) (*env)->ReleaseStringUTFChars(env, domain, jd);
     }
 
     c->alive = 1;
