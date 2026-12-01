@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     @Volatile private var displayTouchEnabled = true
     private var immersiveRdp = false
     private var padLaunchedForSession = false
+    private var padClientConnected = false
 
     private val resolutionValues = listOf("auto", "1920x1080", "1600x900", "1280x720", "custom")
     private val resolutionLabels: List<String> by lazy {
@@ -889,7 +890,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             startRdpConnection(pending)
             return
         }
-        if (secondary != null && session?.isConnected == true && !padLaunchedForSession)
+        if (secondary != null && session?.isConnected == true &&
+            !padLaunchedForSession && !padClientConnected)
             launchPadOnSecondary()
 
         val showGuide = secondary == null && session?.isConnected == true
@@ -913,6 +915,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         appendLog(getString(R.string.log_disconnected, reason))
         pendingRdpConnection = null
         padLaunchedForSession = false
+        padClientConnected = false
         remoteSizeConfigured = false
         setRdpImmersive(false)
         surfaceView.visibility = View.GONE
@@ -933,10 +936,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     override fun onClientConnected() = runOnUiThread {
+        padClientConnected = true
         appendLog(getString(R.string.log_pad_connected))
     }
 
     override fun onClientDisconnected() = runOnUiThread {
+        padClientConnected = false
         appendLog(getString(R.string.log_pad_disconnected))
     }
 

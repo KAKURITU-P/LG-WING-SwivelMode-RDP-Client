@@ -88,6 +88,24 @@ If you exported without passwords, enter them again in the connection form after
 - Fixed the white blank area below Settings items in portrait mode by matching the ScrollView background and filling the viewport.
 - Renamed **Save settings** to **Save settings & return** and added a confirmation toast. Saving still returns to the connection screen.
 
+## v1.2.7 — v1.2.6 から上書き更新可 / In-place update from v1.2.6（同じ正規鍵 / same release key）
+
+### 日本語
+
+- Display の詳細設定にカーソル速度スライダー（0.5〜3.0）を追加しました。設定はバックアップにも含まれ、Input へ `config` イベントで通知されます。
+- Input のタッチパッド操作を整理しました。左端の左クリック領域を削除し、移動無しの長押しで右クリックするようにしました。2本指タップによる右クリックも維持しています。
+- タッチパッドのガイド円を元のサイズ・位置・テキストに戻しました。
+- Android 10 で Input が起動時にクラッシュする問題を修正しました（Activity.display は API 30 以降のため、Android 10 では windowManager.defaultDisplay を使用）。
+- Display のアプリ追加画面で、Android 11 以降にランチャーアプリが一部しか表示されない問題を修正しました。
+
+### English
+
+- Added a cursor speed slider (0.5 to 3.0) to Display Settings. The value is included in backups and pushed to Input via the `config` event.
+- Simplified Input trackpad gestures: removed the left-click strip and made long-press without movement a right click. Two-finger tap right click is retained.
+- Restored the original trackpad guide circle size, position, and label.
+- Fixed Input crashing on startup on Android 10 (API 29). Activity.display is API 30+, so the app now uses windowManager.defaultDisplay on Android 10.
+- Fixed the Add input app picker showing only a subset of launcher apps on Android 11 and later.
+
 ## v1.2.6 — v1.2.5 から上書き更新可 / In-place update from v1.2.5（同じ正規鍵 / same release key）
 
 ### 日本語
