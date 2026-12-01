@@ -88,6 +88,24 @@ If you exported without passwords, enter them again in the connection form after
 - Fixed the white blank area below Settings items in portrait mode by matching the ScrollView background and filling the viewport.
 - Renamed **Save settings** to **Save settings & return** and added a confirmation toast. Saving still returns to the connection screen.
 
+## v1.2.5 — v1.2.4 から上書き更新可 / In-place update from v1.2.4（同じ正規鍵 / same release key）
+
+### 日本語
+
+- Windows / RDP サーバーが送るカーソル画像とホットスポットを使うようにしました。カーソルの新規画像とキャッシュからの切替を反映し、Color / Large Pointer と20個のカーソルキャッシュを有効にしました。
+- カーソルのマスク変換や JNI 連携の失敗を調査できるログを追加しました。サーバーが画像なしの既定カーソルを指定した場合はフォールバック矢印を使います。
+- Display の「自動起動する入力アプリ」追加画面に、Android 11 以降でランチャーアプリが一部しか表示されない問題を修正しました。全アプリ閲覧権限は要求せず、ランチャーから起動できるアプリを検索対象にします。
+- Input のタッチパッド左端16%を左クリック領域にしました。押したまま別の指で操作すると左ドラッグでき、クリック指の微小なブレは10dpのデッドゾーンで抑えます。
+- タッチパッドのガイド円を移動領域へ配置し、左クリック／移動／スクロール／2本指タップの案内を追加しました。既存の右端スクロール、2本指スクロール、右クリック、長押しドラッグは維持しています。
+
+### English
+
+- Display now uses cursor images and hotspots sent by the Windows/RDP server. New and cached cursor shapes are applied, with Color Pointer, Large Pointer, and a 20-entry pointer cache enabled.
+- Added diagnostics for cursor mask conversion and JNI delivery failures. The fallback arrow remains for a server-requested default pointer without a bitmap.
+- Fixed the **Add input app** picker showing only a subset of launcher apps on Android 11 and later. The picker now queries launchable apps without requesting broad all-packages visibility.
+- Made the leftmost 16% of the Input trackpad a left-click strip. Holding it while moving another finger performs a left drag; a 10dp dead zone filters small movements of the click finger.
+- Moved the guide circle into the pointer-movement area and added labels for left click, movement, scrolling, and two-finger right click. Existing edge scrolling, two-finger scrolling, right click, and long-press drag are preserved.
+
 ## v1.2.4 — v1.2.3 から上書き更新可 / In-place update from v1.2.3（同じ正規鍵 / same release key）
 
 ### 日本語

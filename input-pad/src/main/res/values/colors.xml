@@ -32,5 +32,6 @@
     <color name="touch_scroll">#E2E8F0</color>
     <color name="touch_lane_alt">#C4D2DF</color>
     <color name="touch_handle">#6B7C8D</color>
+    <color name="touch_click_zone">#D3E2EE</color>
     <color name="toggle_on">#2E6FA0</color>
 </resources>

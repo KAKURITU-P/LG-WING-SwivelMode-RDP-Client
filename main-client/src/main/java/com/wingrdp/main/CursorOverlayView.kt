@@ -46,32 +46,42 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
 
     /** Sets the remote desktop size used to scale cursor positions onto the view. */
     fun setRemoteSize(w: Int, h: Int) {
-        remoteW = w
-        remoteH = h
-        postInvalidate()
+        post {
+            remoteW = w
+            remoteH = h
+            invalidate()
+        }
     }
 
     fun setCursor(bitmap: Bitmap, hx: Int, hy: Int) {
-        cursor = bitmap
-        hotX = hx
-        hotY = hy
-        visible = true
-        postInvalidate()
+        post {
+            cursor = bitmap
+            hotX = hx
+            hotY = hy
+            visible = true
+            invalidate()
+        }
     }
 
     fun setPos(x: Float, y: Float) {
-        // カーソルは標準矢印固定（サーバー送来のカーソルビットマップは使用しない）
-        if (cursor == null)
-            cursor = defaultArrow()
-        posX = x
-        posY = y
-        visible = true
-        postInvalidate()
+        post {
+            if (cursor == null) {
+                cursor = defaultArrow()
+                hotX = 0
+                hotY = 0
+            }
+            posX = x
+            posY = y
+            visible = true
+            invalidate()
+        }
     }
 
     fun hide() {
-        visible = false
-        postInvalidate()
+        post {
+            visible = false
+            invalidate()
+        }
     }
 
     // ---- FreerdpSession.CursorListener ----
@@ -83,7 +93,11 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
         width: Int,
         height: Int,
     ) {
-        val bitmap = buildCursor(rgba, width, height) ?: return
+        val bitmap = buildCursor(rgba, width, height)
+        if (bitmap == null) {
+            android.util.Log.w("WingRDP", "Rejected cursor bitmap ${width}x$height (${rgba.size} bytes)")
+            return
+        }
         setCursor(bitmap, hotX, hotY)
     }
 
@@ -94,15 +108,17 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
     override fun onCursorDefault() = setCursor(defaultArrow(), 0, 0)
 
     companion object {
+        private const val MAX_CURSOR_DIMENSION = 512
+
         /** native 側で RGBA32 に正規化されたカーソルデータからビットマップを構築する */
         fun buildCursor(rgba: ByteArray, w: Int, h: Int): Bitmap? {
-            if (w <= 0 || h <= 0 || w > 256 || h > 256)
+            if (w <= 0 || h <= 0 || w > MAX_CURSOR_DIMENSION || h > MAX_CURSOR_DIMENSION)
                 return null
-            val px = IntArray(w * h)
-            for (i in 0 until w * h) {
+            val pixelCount = w * h
+            if (rgba.size < pixelCount * 4) return null
+            val px = IntArray(pixelCount)
+            for (i in 0 until pixelCount) {
                 val off = i * 4
-                if (off + 3 >= rgba.size)
-                    break
                 val r = rgba[off].toInt() and 0xFF
                 val g = rgba[off + 1].toInt() and 0xFF
                 val b = rgba[off + 2].toInt() and 0xFF

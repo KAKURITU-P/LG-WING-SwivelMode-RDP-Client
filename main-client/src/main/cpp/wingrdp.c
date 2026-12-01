@@ -23,6 +23,7 @@
 #include <freerdp/event.h>
 #include <freerdp/client/channels.h>
 #include <freerdp/pointer.h>
+#include <freerdp/cache/cache.h>
 #include <freerdp/codec/color.h>
 #include <winpr/crt.h>
 #include <winpr/wlog.h>
@@ -41,6 +42,7 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
 #define QUEUE_CAP 256
+#define CURSOR_MAX_DIMENSION 512
 
 enum { MSG_KEY = 0, MSG_MOVE = 1, MSG_WHEEL = 2, MSG_BTN = 3, MSG_UNICODE = 4 };
 
@@ -71,18 +73,7 @@ typedef struct {
     int qhead;
     UINT16 lastX; /* 直近のカーソル位置（クリック時に位置情報として送る） */
     UINT16 lastY;
-    /* 直近のカーソル（RGBA32 正規化済み）。PTR_MSG_TYPE_CACHED 再表示用 */
-    BYTE* lastCursorData;
-    UINT32 lastCursorSize;
-    UINT32 lastHotX;
-    UINT32 lastHotY;
-    UINT32 lastWidth;
-    UINT32 lastHeight;
 } WingContext;
-
-typedef struct {
-    rdpPointer pointer;
-} wingPointer;
 
 static WingContext* g_session = NULL;
 static pthread_mutex_t g_session_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -148,67 +139,39 @@ static void wing_init_wlog(void)
 
 /* ---- マウスカーソル（pointer update）→ Java オーバーレイへ転送 ---- */
 
-static void wing_send_cursor_bitmap(JNIEnv* env, WingContext* c, jint hotX, jint hotY,
+static BOOL wing_send_cursor_bitmap(JNIEnv* env, WingContext* c, jint hotX, jint hotY,
                                     jint width, jint height, const BYTE* rgbaData)
 {
-    if (!c->callback || !c->onCursorBitmap || !rgbaData || width <= 0 || height <= 0)
-        return;
-    jsize size = (jsize)(width * height * 4);
+    if (!env || !c->callback || !c->onCursorBitmap || !rgbaData || width <= 0 || height <= 0)
+        return FALSE;
+
+    const jsize size = (jsize)((size_t)width * (size_t)height * 4u);
     jbyteArray arr = (*env)->NewByteArray(env, size);
-    if (!arr)
-        return;
+    if (!arr) {
+        LOGE("Pointer_Set: NewByteArray failed for %dx%d cursor", width, height);
+        return FALSE;
+    }
+
     (*env)->SetByteArrayRegion(env, arr, 0, size, (const jbyte*)rgbaData);
-    (*env)->CallVoidMethod(env, c->callback, c->onCursorBitmap,
-                           arr, hotX, hotY, width, height);
-    (*env)->DeleteLocalRef(env, arr);
-    if ((*env)->ExceptionCheck(env))
+    if (!(*env)->ExceptionCheck(env)) {
+        (*env)->CallVoidMethod(env, c->callback, c->onCursorBitmap,
+                               arr, hotX, hotY, width, height);
+    }
+    const BOOL ok = !(*env)->ExceptionCheck(env);
+    if (!ok) {
+        LOGE("Pointer_Set: JNI onCursorBitmap failed for %dx%d cursor", width, height);
         (*env)->ExceptionClear(env);
+    }
+    (*env)->DeleteLocalRef(env, arr);
+    return ok;
 }
 
 static BOOL wing_pointer_new(rdpContext* context, rdpPointer* pointer)
 {
-    WingContext* c = (WingContext*)context;
-    if (!pointer->width || !pointer->height)
+    if (!pointer)
         return TRUE;
-
-    /* xor/and mask を RGBA32 に正規化（24bpp/32bpp/モノクロすべて対応） */
-    UINT32 dstSize = (UINT32)pointer->width * pointer->height * 4;
-    BYTE* dst = (BYTE*)calloc(1, dstSize);
-    if (!dst)
-        return TRUE;
-
-    BOOL rc = freerdp_image_copy_from_pointer_data(
-        dst, PIXEL_FORMAT_RGBA32, (UINT32)pointer->width * 4, 0, 0,
-        pointer->width, pointer->height,
-        pointer->xorMaskData, pointer->lengthXorMask,
-        pointer->andMaskData, pointer->lengthAndMask,
-        pointer->xorBpp, c->ctx.gdi ? &c->ctx.gdi->palette : NULL);
-
-    if (!rc) {
-        free(dst);
-        return TRUE;
-    }
-
-    /* 直近カーソルをキャッシュ（PTR_MSG_TYPE_CACHED 再表示用） */
-    free(c->lastCursorData);
-    c->lastCursorData = dst;
-    c->lastCursorSize = dstSize;
-    c->lastHotX = pointer->xPos;
-    c->lastHotY = pointer->yPos;
-    c->lastWidth = pointer->width;
-    c->lastHeight = pointer->height;
-
-    JNIEnv* env = NULL;
-    int attached = 0;
-    if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
-        if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) != JNI_OK)
-            return TRUE;
-        attached = 1;
-    }
-    wing_send_cursor_bitmap(env, c, (jint)pointer->xPos, (jint)pointer->yPos,
-                            (jint)pointer->width, (jint)pointer->height, dst);
-    if (attached)
-        (*c->vm)->DetachCurrentThread(c->vm);
+    LOGI("Pointer_New: %ux%u bpp=%u hotspot=%u,%u",
+         pointer->width, pointer->height, pointer->xorBpp, pointer->xPos, pointer->yPos);
     return TRUE;
 }
 
@@ -216,28 +179,56 @@ static void wing_pointer_free(rdpContext* context, rdpPointer* pointer)
 {
 }
 
-static int wing_pointer_set(rdpContext* context, const rdpPointer* pointer)
+/* Called both after a new pointer is cached and when a cached pointer is activated. */
+static BOOL wing_pointer_set(rdpContext* context, const rdpPointer* pointer)
 {
-    return TRUE;
-}
-
-static int wing_pointer_cached(rdpContext* context, const POINTER_CACHED_UPDATE* cached)
-{
-    /* PTR_MSG_TYPE_CACHED: 直近のカーソルを再表示 */
     WingContext* c = (WingContext*)context;
-    if (!c->lastCursorData)
+    if (!c || !pointer)
         return TRUE;
-    JNIEnv* env = NULL;
-    int attached = 0;
-    if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
-        if ((*c->vm)->AttachCurrentThread(c->vm, &env, NULL) != JNI_OK)
-            return TRUE;
-        attached = 1;
+
+    const UINT32 width = pointer->width;
+    const UINT32 height = pointer->height;
+    if (width == 0 || height == 0 || width > CURSOR_MAX_DIMENSION ||
+        height > CURSOR_MAX_DIMENSION) {
+        LOGE("Pointer_Set: invalid cursor size %ux%u", width, height);
+        return TRUE;
     }
-    wing_send_cursor_bitmap(env, c, (jint)c->lastHotX, (jint)c->lastHotY,
-                            (jint)c->lastWidth, (jint)c->lastHeight, c->lastCursorData);
+
+    const size_t dstSize = (size_t)width * (size_t)height * 4u;
+    BYTE* rgba = (BYTE*)calloc(1, dstSize);
+    if (!rgba) {
+        LOGE("Pointer_Set: allocation failed for %ux%u cursor", width, height);
+        return TRUE;
+    }
+
+    const BOOL converted = freerdp_image_copy_from_pointer_data(
+        rgba, PIXEL_FORMAT_RGBA32, width * 4u, 0, 0, width, height,
+        pointer->xorMaskData, pointer->lengthXorMask,
+        pointer->andMaskData, pointer->lengthAndMask,
+        pointer->xorBpp, c->ctx.gdi ? &c->ctx.gdi->palette : NULL);
+    if (!converted) {
+        LOGE("Pointer_Set: mask conversion failed size=%ux%u bpp=%u xor=%u and=%u",
+             width, height, pointer->xorBpp, pointer->lengthXorMask,
+             pointer->lengthAndMask);
+        free(rgba);
+        return TRUE;
+    }
+
+    int attached = 0;
+    JNIEnv* env = attach_env(c, &attached);
+    if (!env) {
+        LOGE("Pointer_Set: could not attach to JVM");
+        free(rgba);
+        return TRUE;
+    }
+
+    LOGI("Pointer_Set: displaying %ux%u bpp=%u hotspot=%u,%u",
+         width, height, pointer->xorBpp, pointer->xPos, pointer->yPos);
+    wing_send_cursor_bitmap(env, c, (jint)pointer->xPos, (jint)pointer->yPos,
+                            (jint)width, (jint)height, rgba);
     if (attached)
         (*c->vm)->DetachCurrentThread(c->vm);
+    free(rgba);
     return TRUE;
 }
 
@@ -264,6 +255,7 @@ static BOOL wing_pointer_set_position(rdpContext* context, UINT32 x, UINT32 y)
 static BOOL wing_pointer_set_null(rdpContext* context)
 {
     WingContext* c = (WingContext*)context;
+    LOGI("Pointer_SetNull: server requested a hidden cursor");
     JNIEnv* env = NULL;
     int attached = 0;
     if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
@@ -284,6 +276,7 @@ static BOOL wing_pointer_set_null(rdpContext* context)
 static BOOL wing_pointer_set_default(rdpContext* context)
 {
     WingContext* c = (WingContext*)context;
+    LOGI("Pointer_SetDefault: server requested the default pointer; use fallback arrow");
     JNIEnv* env = NULL;
     int attached = 0;
     if ((*c->vm)->GetEnv(c->vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
@@ -426,10 +419,15 @@ static BOOL wing_post_connect(freerdp* instance)
     instance->update->BeginPaint = wing_begin_paint;
     instance->update->EndPaint = wing_end_paint;
 
-    /* マウスカーソルのコールバックを登録 */
+    /* Register after context_new has created graphics; keep FreeRDP's built-in
+     * PointerCached handler so it resolves the requested cache index then calls Set. */
+    if (!instance->context->graphics || !instance->update->pointer) {
+        LOGE("post_connect: pointer graphics/update is unavailable");
+        return FALSE;
+    }
     {
         rdpPointer p = { 0 };
-        p.size = sizeof(wingPointer);
+        p.size = sizeof(rdpPointer);
         p.New = wing_pointer_new;
         p.Free = wing_pointer_free;
         p.Set = wing_pointer_set;
@@ -437,9 +435,14 @@ static BOOL wing_post_connect(freerdp* instance)
         p.SetNull = wing_pointer_set_null;
         p.SetDefault = wing_pointer_set_default;
         graphics_register_pointer(instance->context->graphics, &p);
-        instance->update->pointer->PointerCached = wing_pointer_cached;
+        LOGI("post_connect: registered pointer callbacks; FreeRDP cache handler retained");
     }
 
+    rdpSettings* s = instance->context->settings;
+    LOGI("post_connect pointer settings: color=%d large=%u cache=%u",
+         freerdp_settings_get_bool(s, FreeRDP_ColorPointerFlag),
+         freerdp_settings_get_uint32(s, FreeRDP_LargePointerFlag),
+         freerdp_settings_get_uint32(s, FreeRDP_PointerCacheSize));
     LOGI("post_connect: desktop %ux%u",
          freerdp_settings_get_uint32(instance->context->settings, FreeRDP_DesktopWidth),
          freerdp_settings_get_uint32(instance->context->settings, FreeRDP_DesktopHeight));
@@ -551,8 +554,6 @@ static void destroy_session(WingContext* c, JNIEnv* env)
         c->callback = NULL;
     }
     pthread_mutex_destroy(&c->qlock);
-    free(c->lastCursorData);
-    c->lastCursorData = NULL;
 }
 
 static void* session_thread(void* arg)
@@ -656,10 +657,29 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
     instance->Authenticate = wing_authenticate;
     instance->VerifyCertificateEx = wing_verify_cert;
 
+    /* Set pointer negotiation before context_new; pointer_cache_new reads its size here. */
+    rdpSettings* pointerSettings = instance->settings;
+    if (!pointerSettings ||
+        !freerdp_settings_set_bool(pointerSettings, FreeRDP_ColorPointerFlag, TRUE) ||
+        !freerdp_settings_set_uint32(pointerSettings, FreeRDP_LargePointerFlag, 1) ||
+        !freerdp_settings_set_uint32(pointerSettings, FreeRDP_PointerCacheSize, 20)) {
+        LOGE("nativeConnect: failed to configure pointer capabilities");
+        freerdp_free(instance);
+        return -1;
+    }
+    LOGI("pointer capabilities requested: color=1 large=1 cache=20");
+
     if (!freerdp_context_new(instance)) {
         LOGE("nativeConnect: freerdp_context_new failed");
         freerdp_free(instance);
         return -1;
+    }
+    rdpPointerCache* pointerCache = instance->context->cache
+        ? instance->context->cache->pointer : NULL;
+    if (!pointerCache) {
+        LOGE("nativeConnect: pointer cache was not allocated");
+    } else {
+        LOGI("pointer cache allocated: %u entries", pointerCache->cacheSize);
     }
 
     if (freerdp_register_addin_provider(freerdp_channels_load_static_addin_entry, 0) !=
@@ -696,8 +716,9 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
     c->onCursorHide = (*env)->GetMethodID(env, cls, "onCursorHide", "()V");
     c->onCursorDefault = (*env)->GetMethodID(env, cls, "onCursorDefault", "()V");
     (*env)->DeleteLocalRef(env, cls);
-    if (!c->onConnected || !c->onDisconnected) {
-        LOGE("nativeConnect: GetMethodID failed");
+    if (!c->onConnected || !c->onDisconnected || !c->onCursorBitmap ||
+        !c->onCursorPos || !c->onCursorHide || !c->onCursorDefault) {
+        LOGE("nativeConnect: GetMethodID failed for session/cursor callback");
         goto fail;
     }
 
