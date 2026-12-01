@@ -20,6 +20,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -33,8 +34,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var languageSpinner: Spinner
     private lateinit var layoutSpinner: Spinner
-    private lateinit var inputAppSpinner: Spinner
     private lateinit var themeSpinner: Spinner
+    private lateinit var cursorSpeedSeekBar: SeekBar
+    private lateinit var cursorSpeedLabel: TextView
+    private lateinit var inputAppSpinner: Spinner
     private lateinit var apps: List<AppSettings.InputApp>
     private val addedApps = mutableListOf<AppSettings.InputApp>()
     private var pendingBackupJson: String? = null
@@ -169,6 +172,32 @@ class SettingsActivity : AppCompatActivity() {
         )
         root.addView(field(getString(R.string.settings_theme), themeSpinner))
 
+        cursorSpeedLabel = TextView(this).apply {
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_strong))
+        }
+        cursorSpeedSeekBar = SeekBar(this).apply {
+            max = 25
+            progress = ((AppSettings.cursorSpeed(this@SettingsActivity) - 0.5f) * 10f).toInt()
+                .coerceIn(0, 25)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val speed = 0.5f + progress * 0.1f
+                    cursorSpeedLabel.text = String.format("%.1f", speed)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        cursorSpeedLabel.text = String.format("%.1f", AppSettings.cursorSpeed(this))
+        val speedRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+            addView(cursorSpeedLabel, LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(cursorSpeedSeekBar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        root.addView(field(getString(R.string.settings_cursor_speed), speedRow))
+
         inputAppSpinner = spinner(inputAppLabels(), 0)
         refreshInputApps(AppSettings.inputPackage(this))
         root.addView(field(getString(R.string.settings_input_app), inputAppSpinner))
@@ -235,6 +264,10 @@ class SettingsActivity : AppCompatActivity() {
             AppSettings.setTheme(
                 this@SettingsActivity,
                 themeValues[themeSpinner.selectedItemPosition],
+            )
+            AppSettings.setCursorSpeed(
+                this@SettingsActivity,
+                0.5f + cursorSpeedSeekBar.progress * 0.1f,
             )
             val pos = inputAppSpinner.selectedItemPosition
             if (pos == 0) {
@@ -308,6 +341,9 @@ class SettingsActivity : AppCompatActivity() {
         themeSpinner.setSelection(
             themeValues.indexOf(AppSettings.theme(this)).coerceAtLeast(0)
         )
+        cursorSpeedSeekBar.progress = ((AppSettings.cursorSpeed(this) - 0.5f) * 10f).toInt()
+            .coerceIn(0, 25)
+        cursorSpeedLabel.text = String.format("%.1f", AppSettings.cursorSpeed(this))
         addedApps.clear()
         addedApps.addAll(AppSettings.inputApps(this))
         refreshInputApps(AppSettings.inputPackage(this))

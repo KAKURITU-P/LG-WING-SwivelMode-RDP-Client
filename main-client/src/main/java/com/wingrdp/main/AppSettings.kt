@@ -18,11 +18,13 @@ object AppSettings {
     const val LAYOUT_US = "us"
     const val THEME_DARK = "dark"
     const val THEME_LIGHT = "light"
+    const val CURSOR_SPEED_DEFAULT = 1.0f
 
     private const val PREFS = "wingrdp_settings"
     private const val KEY_UI_LANGUAGE = "ui_language"
     private const val KEY_KEYBOARD_LAYOUT = "keyboard_layout"
     private const val KEY_THEME = "theme"
+    private const val KEY_CURSOR_SPEED = "cursor_speed"
     private const val KEY_INPUT_PACKAGE = "input_package"
     private const val KEY_INPUT_ACTIVITY = "input_activity"
     private const val KEY_INPUT_APPS = "input_apps"
@@ -57,6 +59,13 @@ object AppSettings {
 
     fun setTheme(context: Context, value: String) =
         prefs(context).edit().putString(KEY_THEME, value).commit()
+
+    /** Cursor movement multiplier for the input trackpad (0.5 .. 3.0). */
+    fun cursorSpeed(context: Context): Float =
+        prefs(context).getFloat(KEY_CURSOR_SPEED, CURSOR_SPEED_DEFAULT)
+
+    fun setCursorSpeed(context: Context, value: Float) =
+        prefs(context).edit().putFloat(KEY_CURSOR_SPEED, value.coerceIn(0.5f, 3.0f)).commit()
 
     /** Empty means fall back to the bundled WingRDP Input app. */
     fun inputPackage(context: Context): String =
@@ -114,5 +123,6 @@ object AppSettings {
         put("uiLanguage", uiLanguage(context))
         put("keyboardLayout", keyboardLayout(context))
         put("theme", theme(context))
+        put("cursorSpeed", cursorSpeed(context).toDouble())
     }.toString()
 }

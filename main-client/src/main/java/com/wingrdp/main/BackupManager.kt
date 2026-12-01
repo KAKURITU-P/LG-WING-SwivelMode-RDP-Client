@@ -37,6 +37,7 @@ object BackupManager {
             put("uiLanguage", AppSettings.uiLanguage(context))
             put("keyboardLayout", AppSettings.keyboardLayout(context))
             put("theme", AppSettings.theme(context))
+            put("cursorSpeed", AppSettings.cursorSpeed(context))
             put("inputPackage", AppSettings.inputPackage(context))
             put("inputActivity", AppSettings.inputActivity(context))
             put(
@@ -109,6 +110,10 @@ object BackupManager {
             AppSettings.setTheme(
                 context,
                 settings.optString("theme", AppSettings.FOLLOW_SYSTEM),
+            )
+            AppSettings.setCursorSpeed(
+                context,
+                settings.optDouble("cursorSpeed", AppSettings.CURSOR_SPEED_DEFAULT.toDouble()).toFloat(),
             )
             AppSettings.setInputPackage(context, settings.optString("inputPackage", ""))
             AppSettings.setInputActivity(context, settings.optString("inputActivity", ""))

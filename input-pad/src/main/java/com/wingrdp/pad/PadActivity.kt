@@ -134,6 +134,8 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         touchpad = TouchPadView(this).apply {
             listener = this@PadActivity
             isHapticFeedbackEnabled = hapticsEnabled
+            sensitivity = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getFloat(KEY_CURSOR_SPEED, 1.0f).coerceIn(0.5f, 3.0f)
         }
 
         hapticsButton = TextView(this).apply {
@@ -227,6 +229,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             val language = event.optString("uiLanguage", LocaleHelper.FOLLOW_SYSTEM)
             val layout = event.optString("keyboardLayout", "")
             val theme = event.optString("theme", "")
+            val cursorSpeed = event.optDouble("cursorSpeed", 1.0).toFloat()
             val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
             val languageChanged = language != LocaleHelper.uiLanguage(this)
             val themeChanged = theme != prefs.getString(ThemeHelper.KEY_THEME, "")
@@ -234,9 +237,11 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
                 .putString(LocaleHelper.KEY_UI_LANGUAGE, language)
                 .putString(KEY_KEYBOARD_LAYOUT, layout)
                 .putString(ThemeHelper.KEY_THEME, theme)
+                .putFloat(KEY_CURSOR_SPEED, cursorSpeed)
                 .apply()
             runOnUiThread {
                 keyboard.keyboardLayout = layout
+                touchpad.sensitivity = cursorSpeed.coerceIn(0.5f, 3.0f)
                 if (themeChanged) ThemeHelper.apply(this)
                 else if (languageChanged) recreate()
             }
@@ -283,5 +288,6 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         private const val KEY_HAPTICS = "haptics_enabled"
         private const val KEY_DISPLAY_TOUCH = "display_touch_enabled"
         private const val KEY_KEYBOARD_LAYOUT = "keyboard_layout"
+        private const val KEY_CURSOR_SPEED = "cursor_speed"
     }
 }
