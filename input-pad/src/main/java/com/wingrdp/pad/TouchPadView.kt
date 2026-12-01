@@ -94,17 +94,12 @@ class TouchPadView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.key_pressed)
         textAlign = Paint.Align.CENTER
     }
-    private val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ContextCompat.getColor(context, R.color.touch_handle)
-        textAlign = Paint.Align.CENTER
-    }
     private val scrollPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.touch_handle)
         textAlign = Paint.Align.CENTER
     }
     private val leftClickLabel = resources.getString(R.string.trackpad_left_click)
-    private val moveLabel = resources.getString(R.string.trackpad_move)
-    private val rightClickHint = resources.getString(R.string.trackpad_right_click_hint)
+    private val trackpadLabel = resources.getString(R.string.trackpad_area_label)
     private val scrollLabel = resources.getString(R.string.trackpad_scroll)
 
     override fun onDraw(canvas: Canvas) {
@@ -118,18 +113,14 @@ class TouchPadView @JvmOverloads constructor(
 
         val moveCenterX = (clickWidth + scrollLeft) / 2f
         val centerY = height / 2f
-        val moveAreaWidth = (scrollLeft - clickWidth).coerceAtLeast(0f)
-        val radius = min(moveAreaWidth * 0.30f, height * 0.30f)
+        val radius = width / 4f
         if (radius > 0f) canvas.drawCircle(moveCenterX, centerY, radius, ringPaint)
 
         guidePaint.textSize = min(26f, clickWidth * 0.15f)
         canvas.drawText(leftClickLabel, clickWidth / 2f, centeredBaseline(centerY, guidePaint), guidePaint)
 
-        guidePaint.textSize = 26f
-        canvas.drawText(moveLabel, moveCenterX, centeredBaseline(centerY - 13f, guidePaint), guidePaint)
-        detailPaint.textSize = 17f
-        canvas.drawText(rightClickHint, moveCenterX,
-            centeredBaseline(centerY + 18f, detailPaint), detailPaint)
+        guidePaint.textSize = 30f
+        canvas.drawText(trackpadLabel, moveCenterX, centeredBaseline(centerY, guidePaint), guidePaint)
 
         scrollPaint.textSize = min(22f, (width - scrollLeft) * 0.17f)
         canvas.drawText(scrollLabel, (scrollLeft + width) / 2f,

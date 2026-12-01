@@ -20,7 +20,6 @@
     <string name="display_touch_on">Dispタッチ ON</string>
     <string name="display_touch_off">Dispタッチ OFF</string>
     <string name="trackpad_left_click">左クリック</string>
-    <string name="trackpad_move">移動</string>
-    <string name="trackpad_right_click_hint">2本指タップ: 右クリック</string>
+    <string name="trackpad_area_label">TRACKPAD</string>
     <string name="trackpad_scroll">スクロール</string>
 </resources>
