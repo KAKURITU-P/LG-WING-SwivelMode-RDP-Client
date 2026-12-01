@@ -32,7 +32,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
-        android.util.Log.d("WingPad", "PadActivity onCreate displayId=${display?.displayId}")
+        android.util.Log.d("WingPad", "PadActivity onCreate displayId=${DisplayCompat.displayId(this)}")
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enterImmersive()
         hapticsEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -62,7 +62,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
     }
 
     private val displayIdLabel: String
-        get() = "Disp ${display?.displayId ?: "?"}"
+        get() = "Disp ${DisplayCompat.displayId(this)}"
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

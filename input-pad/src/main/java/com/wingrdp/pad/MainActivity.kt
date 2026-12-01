@@ -27,7 +27,7 @@ class MainActivity : AppCompatActivity() {
         ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
 
-        if (display?.displayId == Display.DEFAULT_DISPLAY && secondaryDisplay() != null) {
+        if (DisplayCompat.displayId(this) == Display.DEFAULT_DISPLAY && secondaryDisplay() != null) {
             val opts = ActivityOptions.makeBasic()
                 .setLaunchDisplayId(secondaryDisplay()!!.displayId)
             val restart = Intent(this, MainActivity::class.java)
