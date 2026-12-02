@@ -8,6 +8,7 @@
     <string name="display_secondary">(secondary)</string>
     <string name="display_info_line">  Display %1$d: %2$d × %3$d %4$s</string>
     <string name="display_missing">No secondary display found.</string>
+    <string name="main_display_warning">Please launch WingRDP (Input) on the secondary display.\nIf it does not appear, add WingRDP (Input) to the LG Wing Second Screen app list in system settings.</string>
     <string name="status_starting">[%1$s] Starting…</string>
     <string name="status_display_state">[%1$s] %2$s</string>
     <string name="status_connecting">Connecting…</string>

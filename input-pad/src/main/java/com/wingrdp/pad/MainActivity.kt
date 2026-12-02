@@ -104,9 +104,10 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         }
-        if (secondary == null) {
+        if (DisplayCompat.displayId(this) == Display.DEFAULT_DISPLAY) {
             sb.appendLine()
-            sb.appendLine(getString(R.string.display_missing))
+            if (secondary == null) sb.appendLine(getString(R.string.display_missing))
+            sb.appendLine(getString(R.string.main_display_warning))
         }
         infoView.text = sb.toString()
     }
