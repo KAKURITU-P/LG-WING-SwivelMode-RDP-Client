@@ -1,4 +1,4 @@
-# リリースノート / Release notes
+﻿# リリースノート / Release notes
 
 ## v1.1.1 — 橋渡しリリース / Bridge release（旧 debug 鍵で署名 / signed with the old debug key）
 
@@ -60,7 +60,7 @@ If you exported without passwords, enter them again in the connection form after
 - Improved text and toggle contrast on dark backgrounds.
 - Version: `versionCode 10` / `versionName 1.2.0`.
 
-## v1.2.1 — v1.2.0 から上書き更新可 / In-place update from v1.2.0（同じ正規鍵 / same release key）
+## v1.2.1 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
@@ -76,7 +76,7 @@ If you exported without passwords, enter them again in the connection form after
 - Double-tapping a modifier to send it by itself continues to work as before.
 - Corrected US-layout symbol hints and duplicates, and enabled long-press input for `:` `"` `<` `>` `?`. The JIS key layout is unchanged.
 
-## v1.2.2 — v1.2.1 から上書き更新可 / In-place update from v1.2.1（同じ正規鍵 / same release key）
+## v1.2.2 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
@@ -88,7 +88,7 @@ If you exported without passwords, enter them again in the connection form after
 - Fixed the white blank area below Settings items in portrait mode by matching the ScrollView background and filling the viewport.
 - Renamed **Save settings** to **Save settings & return** and added a confirmation toast. Saving still returns to the connection screen.
 
-## v1.2.9-pre — v1.2.8 から上書き更新可 / In-place update from v1.2.8（同じ正規鍵 / same release key）
+## v1.2.9-pre — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
@@ -102,7 +102,7 @@ If you exported without passwords, enter them again in the connection form after
 - Changed top-trackpad long press to left-button hold + drag. Releasing the finger releases the left button. Top tap left click, two-finger tap right click, and right-edge/two-finger scrolling are retained.
 - Added Display settings for connection quality presets (Auto/Balanced/Low bandwidth) and remote audio ON/OFF. These are intended for constrained networks such as LTE. Settings are included in backups and apply on the next connection.
 
-## v1.2.8 — v1.2.7 から上書き更新可 / In-place update from v1.2.7（同じ正規鍵 / same release key）
+## v1.2.8 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
@@ -112,7 +112,7 @@ If you exported without passwords, enter them again in the connection form after
 
 - Avoided relaunching WingRDP Input when the Display-to-Input connection is already established. This prevents unnecessary restarts and connection drops during swivel re-detection.
 
-## v1.2.7 — v1.2.6 から上書き更新可 / In-place update from v1.2.6（同じ正規鍵 / same release key）
+## v1.2.7 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
@@ -130,7 +130,7 @@ If you exported without passwords, enter them again in the connection form after
 - Fixed Input crashing on startup on Android 10 (API 29). Activity.display is API 30+, so the app now uses windowManager.defaultDisplay on Android 10.
 - Fixed the Add input app picker showing only a subset of launcher apps on Android 11 and later.
 
-## v1.2.6 — v1.2.5 から上書き更新可 / In-place update from v1.2.5（同じ正規鍵 / same release key）
+## v1.2.6 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
@@ -146,7 +146,7 @@ If you exported without passwords, enter them again in the connection form after
 - Restored the original trackpad guide circle size, position, and label.
 - Fixed the Add input app picker showing only a subset of launcher apps on Android 11 and later.
 
-## v1.2.5 — v1.2.4 から上書き更新可 / In-place update from v1.2.4（同じ正規鍵 / same release key）
+## v1.2.5 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
@@ -164,7 +164,7 @@ If you exported without passwords, enter them again in the connection form after
 - Made the leftmost 16% of the Input trackpad a left-click strip. Holding it while moving another finger performs a left drag; a 10dp dead zone filters small movements of the click finger.
 - Moved the guide circle into the pointer-movement area and added labels for left click, movement, scrolling, and two-finger right click. Existing edge scrolling, two-finger scrolling, right click, and long-press drag are preserved.
 
-## v1.2.4 — v1.2.3 から上書き更新可 / In-place update from v1.2.3（同じ正規鍵 / same release key）
+## v1.2.4 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
@@ -178,7 +178,7 @@ If you exported without passwords, enter them again in the connection form after
 - Recalculates the fitted display area when the available screen size changes.
 - Preserves cursor proportions and displays Windows cursor images and hotspots received from the RDP server. A fallback arrow is used when the server requests the default pointer without sending an image.
 
-## v1.2.3 — v1.2.2 から上書き更新可 / In-place update from v1.2.2（同じ正規鍵 / same release key）
+## v1.2.3 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 ### 日本語
 
