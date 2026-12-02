@@ -329,13 +329,14 @@ static BOOL wing_pre_connect(freerdp* instance)
     /* Clipboard redirection has no client handler in this app. */
     freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, FALSE);
 
-    /* Quality presets: 0=auto, 1=balanced, 2=low bandwidth. */
+    /* Quality presets: 0=auto, 1=balanced, 2=low bandwidth.
+     * Keep 32bpp for GFX pipeline compatibility. */
     if (c->quality == 2) {
-        freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, CONNECTION_TYPE_MODEM);
-        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 16);
+        freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, CONNECTION_TYPE_BROADBAND_LOW);
+        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
         freerdp_settings_set_bool(s, FreeRDP_GfxH264, FALSE);
+        freerdp_settings_set_bool(s, FreeRDP_RemoteFxCodec, TRUE);
         freerdp_settings_set_bool(s, FreeRDP_CompressionEnabled, TRUE);
-        freerdp_settings_set_uint32(s, FreeRDP_CompressionLevel, 2);
         freerdp_settings_set_bool(s, FreeRDP_DisableWallpaper, TRUE);
         freerdp_settings_set_bool(s, FreeRDP_DisableFullWindowDrag, TRUE);
         freerdp_settings_set_bool(s, FreeRDP_DisableMenuAnims, TRUE);
@@ -343,13 +344,12 @@ static BOOL wing_pre_connect(freerdp* instance)
         freerdp_settings_set_bool(s, FreeRDP_AllowFontSmoothing, FALSE);
         freerdp_settings_set_bool(s, FreeRDP_AllowDesktopComposition, FALSE);
     } else if (c->quality == 1) {
-        freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, CONNECTION_TYPE_BROADBAND_LOW);
-        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 16);
+        freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, CONNECTION_TYPE_BROADBAND_HIGH);
+        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
         freerdp_settings_set_bool(s, FreeRDP_CompressionEnabled, TRUE);
         freerdp_settings_set_bool(s, FreeRDP_DisableWallpaper, TRUE);
         freerdp_settings_set_bool(s, FreeRDP_DisableFullWindowDrag, TRUE);
         freerdp_settings_set_bool(s, FreeRDP_DisableMenuAnims, TRUE);
-        freerdp_settings_set_bool(s, FreeRDP_DisableThemes, FALSE);
         freerdp_settings_set_bool(s, FreeRDP_AllowFontSmoothing, FALSE);
         freerdp_settings_set_bool(s, FreeRDP_AllowDesktopComposition, FALSE);
     } else {
@@ -762,6 +762,9 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
         goto fail;
     }
 
+    c->quality = (int)quality;
+    c->audioPlayback = audioPlayback ? TRUE : FALSE;
+
     rdpSettings* s = instance->context->settings;
     {
         const char* jh = (*env)->GetStringUTFChars(env, host, NULL);
@@ -775,8 +778,7 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
         freerdp_settings_set_string(s, FreeRDP_Domain, jd ? jd : "");
         freerdp_settings_set_uint32(s, FreeRDP_DesktopWidth, (UINT32)width);
         freerdp_settings_set_uint32(s, FreeRDP_DesktopHeight, (UINT32)height);
-        if (c->quality != 1 && c->quality != 2)
-            freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
+        freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
         freerdp_settings_set_bool(s, FreeRDP_SoftwareGdi, TRUE);
         (*env)->ReleaseStringUTFChars(env, host, jh);
         (*env)->ReleaseStringUTFChars(env, username, ju);
@@ -784,8 +786,6 @@ Java_com_wingrdp_main_FreerdpSession_nativeConnect(JNIEnv* env, jobject thiz, jo
         if (jd) (*env)->ReleaseStringUTFChars(env, domain, jd);
     }
 
-    c->quality = (int)quality;
-    c->audioPlayback = audioPlayback ? TRUE : FALSE;
     c->alive = 1;
     c->running = 0;
 

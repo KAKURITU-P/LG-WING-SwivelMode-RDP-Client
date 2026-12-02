@@ -136,8 +136,9 @@ class TouchPadView @JvmOverloads constructor(
 
         // Move area guide
         val moveCenterX = sLeft / 2f
-        val moveCenterY = bottom / 2f
         val radius = width / 4f
+        val moveCenterY = (bottom - radius - 16f * resources.displayMetrics.density)
+            .coerceAtLeast(radius)
         if (radius > 0f) canvas.drawCircle(moveCenterX, moveCenterY, radius, ringPaint)
 
         guidePaint.textSize = 30f
