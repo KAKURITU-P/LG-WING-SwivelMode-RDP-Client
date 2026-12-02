@@ -1,23 +1,24 @@
-﻿name: バグ・エラー報告 / Bug report
-description: 不具合やエラーの報告 / Report a bug or error
+﻿name: Bug report / バグ・エラー報告
+description: Report a bug or error / 不具合やエラーの報告
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
+        Thanks for the bug report. Please include reproduction steps and logs if possible.
         不具合報告ありがとうございます。可能なら再現手順とログを含めてください。
   - type: textarea
     id: description
     attributes:
-      label: 問題の説明 / What happened?
-      description: 何が起きましたか？期待した動作は何でしたか？
+      label: What happened? / 問題の説明
+      description: What happened, and what did you expect? / 何が起きましたか？期待した動作は何でしたか？
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 再現手順 / Steps to reproduce
+      label: Steps to reproduce / 再現手順
       placeholder: |
         1. ...
         2. ...
@@ -27,24 +28,24 @@ body:
   - type: input
     id: version
     attributes:
-      label: WingRDP バージョン / App version
+      label: App version / WingRDP バージョン
       placeholder: "v1.2.9"
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: 端末・OS / Device / OS
+      label: Device / OS / 端末・OS
       placeholder: "LG Wing (LM-F100N), Android 13"
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: ログ / Logs
-      description: "可能なら `adb logcat -s WingRDP WingPad AndroidRuntime` などの出力を貼ってください。"
+      label: Logs / ログ
+      description: "If possible, paste output such as `adb logcat -s WingRDP WingPad AndroidRuntime`. / 可能なら `adb logcat -s WingRDP WingPad AndroidRuntime` などの出力を貼ってください。"
       render: shell
   - type: textarea
     id: additional
     attributes:
-      label: 補足 / Additional context
+      label: Additional context / 補足
