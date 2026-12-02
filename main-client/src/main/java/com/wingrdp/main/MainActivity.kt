@@ -892,8 +892,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             startRdpConnection(pending)
             return
         }
-        if (secondary != null && session?.isConnected == true &&
-            !padLaunchedForSession && !padClientConnected)
+        if (secondary != null && session?.isConnected == true && !padLaunchedForSession)
             launchPadOnSecondary()
 
         val showGuide = secondary == null && session?.isConnected == true
@@ -940,6 +939,9 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     override fun onClientConnected() = runOnUiThread {
         padClientConnected = true
         appendLog(getString(R.string.log_pad_connected))
+        if (session?.isConnected == true && secondaryDisplay() != null) {
+            launchPadOnSecondary()
+        }
     }
 
     override fun onClientDisconnected() = runOnUiThread {

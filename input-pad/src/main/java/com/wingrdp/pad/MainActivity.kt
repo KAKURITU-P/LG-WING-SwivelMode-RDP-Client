@@ -27,6 +27,13 @@ class MainActivity : AppCompatActivity() {
         ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
 
+        // If launched on a secondary display, go straight to the pad.
+        if (DisplayCompat.displayId(this) != Display.DEFAULT_DISPLAY) {
+            startActivity(Intent(this, PadActivity::class.java))
+            finish()
+            return
+        }
+
         // Keep the launcher visible on the main display. Some devices may not
         // expose the Wing secondary display until it is enabled as a Second Screen
         // app; allowing manual launch avoids a crash-only dead end.
