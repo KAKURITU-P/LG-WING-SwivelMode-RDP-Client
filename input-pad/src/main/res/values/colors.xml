@@ -21,7 +21,7 @@
     <color name="key">#FFFFFF</color>
     <color name="key_pressed">#C9D6E3</color>
     <color name="key_modifier">#D6E0EA</color>
-    <color name="key_modifier_on">#3B6FA0</color>
+    <color name="key_modifier_on">#03A1FC</color>
     <color name="key_accent">#03A1FC</color>
     <color name="key_fn">#805B78</color>
     <color name="key_border">#A8B8C8</color>
@@ -33,5 +33,5 @@
     <color name="touch_lane_alt">#C4D2DF</color>
     <color name="touch_handle">#6B7C8D</color>
     <color name="touch_click_zone">#D3E2EE</color>
-    <color name="toggle_on">#2E6FA0</color>
+    <color name="toggle_on">#03A1FC</color>
 </resources>
