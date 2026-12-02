@@ -94,6 +94,7 @@ Tap **Settings → App info → Check for updates** in the Display app. If a new
 
 ## Troubleshooting
 
+- **Input crashes without launching**: Check if WingRDP (Input) is added to the "Second Screen Apps" settings on your LG Wing.
 - **Input opens on the main display**: Move it to the lower display, or reopen WingRDP Input from the app list while the phone is in swivel mode.
 - **No secondary display is found**: Put the LG Wing in swivel mode, then reopen the Display app.
 - **Cannot connect to the PC**: Check Remote Desktop settings, the host and port (3389 by default), username and password, Windows Firewall, and LAN/VPN connectivity.
