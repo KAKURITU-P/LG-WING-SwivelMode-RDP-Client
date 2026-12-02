@@ -1,0 +1,15 @@
+﻿name: その他 / Other
+description: 上のカテゴリに当てはまらない相談や報告 / Anything else
+title: "[Other]: "
+body:
+  - type: textarea
+    id: content
+    attributes:
+      label: 内容 / Details
+      description: 相談内容や報告内容を書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: 補足 / Additional context

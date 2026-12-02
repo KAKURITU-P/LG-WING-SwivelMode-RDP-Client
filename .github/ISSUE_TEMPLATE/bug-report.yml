@@ -1,0 +1,50 @@
+﻿name: バグ・エラー報告 / Bug report
+description: 不具合やエラーの報告 / Report a bug or error
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不具合報告ありがとうございます。可能なら再現手順とログを含めてください。
+  - type: textarea
+    id: description
+    attributes:
+      label: 問題の説明 / What happened?
+      description: 何が起きましたか？期待した動作は何でしたか？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順 / Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: WingRDP バージョン / App version
+      placeholder: "v1.2.9"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 端末・OS / Device / OS
+      placeholder: "LG Wing (LM-F100N), Android 13"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: ログ / Logs
+      description: "可能なら `adb logcat -s WingRDP WingPad AndroidRuntime` などの出力を貼ってください。"
+      render: shell
+  - type: textarea
+    id: additional
+    attributes:
+      label: 補足 / Additional context

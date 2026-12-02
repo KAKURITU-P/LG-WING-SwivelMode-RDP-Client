@@ -1,0 +1,33 @@
+﻿name: 機能改善案（PRも送ってね） / Improvement proposal
+description: 既存機能の改善案。可能ならPRも歓迎です / Propose an improvement; PRs welcome
+title: "[Improvement]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        改善案ありがとうございます。可能であれば PR も歓迎です！
+  - type: textarea
+    id: current
+    attributes:
+      label: 現状 / Current behavior
+      description: 今の挙動や気になる点は何ですか？
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: 改善案 / Proposed improvement
+      description: どう改善すると良いですか？
+    validations:
+      required: true
+  - type: textarea
+    id: pr
+    attributes:
+      label: PR の予定 / PR
+      description: PR を送る予定があれば書いてください（任意）。
+      placeholder: "PR を送る予定です / Maybe later / Not planning to"
+  - type: textarea
+    id: additional
+    attributes:
+      label: 補足 / Additional context
