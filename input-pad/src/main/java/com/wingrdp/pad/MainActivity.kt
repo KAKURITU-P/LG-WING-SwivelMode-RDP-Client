@@ -27,16 +27,9 @@ class MainActivity : AppCompatActivity() {
         ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
 
-        if (DisplayCompat.displayId(this) == Display.DEFAULT_DISPLAY && secondaryDisplay() != null) {
-            val opts = ActivityOptions.makeBasic()
-                .setLaunchDisplayId(secondaryDisplay()!!.displayId)
-            val restart = Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(restart, opts.toBundle())
-            finish()
-            return
-        }
-
+        // Keep the launcher visible on the main display. Some devices may not
+        // expose the Wing secondary display until it is enabled as a Second Screen
+        // app; allowing manual launch avoids a crash-only dead end.
         buildUi()
         refreshDisplayInfo()
     }
@@ -68,6 +61,11 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { launchPad() }
         }
 
+        val launchHereButton = Button(this).apply {
+            text = getString(R.string.launch_pad_here)
+            setOnClickListener { launchPadHere() }
+        }
+
         val hint = TextView(this).apply {
             text = getString(R.string.launcher_hint)
             textSize = 12f
@@ -79,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(title)
         root.addView(infoView)
         root.addView(launchButton)
+        root.addView(launchHereButton)
         root.addView(hint)
         setContentView(root)
     }
@@ -126,5 +125,9 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(this, PadActivity::class.java)
         val options = ActivityOptions.makeBasic().setLaunchDisplayId(secondary.displayId)
         startActivity(intent, options.toBundle())
+    }
+
+    private fun launchPadHere() {
+        startActivity(Intent(this, PadActivity::class.java))
     }
 }

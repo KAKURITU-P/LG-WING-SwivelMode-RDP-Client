@@ -2,13 +2,14 @@
     <string name="app_name">WingRDP (Input)</string>
     <string name="launcher_title">WingPad</string>
     <string name="launch_pad">Open pad on secondary display</string>
+    <string name="launch_pad_here">Open pad on this display</string>
     <string name="launcher_hint">Start WingRDP (Display) first to connect automatically.\nShows a keyboard and trackpad on the LG Wing secondary display.</string>
     <string name="display_count">Displays found: %1$d</string>
     <string name="display_main">(main)</string>
     <string name="display_secondary">(secondary)</string>
     <string name="display_info_line">  Display %1$d: %2$d × %3$d %4$s</string>
     <string name="display_missing">No secondary display found.</string>
-    <string name="main_display_warning">Please launch WingRDP (Input) on the secondary display.\nIf it does not appear, add WingRDP (Input) to the LG Wing Second Screen app list in system settings.</string>
+    <string name="main_display_warning">For LG Wing, launch WingRDP (Input) on the secondary display. If the secondary display is not detected, add WingRDP (Input) to the LG Wing Second Screen app list in system settings. You can also open the pad on this display as a fallback.</string>
     <string name="status_starting">[%1$s] Starting…</string>
     <string name="status_display_state">[%1$s] %2$s</string>
     <string name="status_connecting">Connecting…</string>

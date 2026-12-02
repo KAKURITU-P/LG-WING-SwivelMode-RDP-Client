@@ -2,13 +2,14 @@
     <string name="app_name">WingRDP（入力）</string>
     <string name="launcher_title">WingPad</string>
     <string name="launch_pad">セカンド画面にパッドを起動</string>
+    <string name="launch_pad_here">この画面でパッドを起動</string>
     <string name="launcher_hint">先に WingRDP（表示アプリ）を起動しておくと自動接続します。\nLG Wing 回転モードの下液晶にキーボードとトラックパッドを表示します。</string>
     <string name="display_count">検出されたディスプレイ: %1$d</string>
     <string name="display_main">（メイン）</string>
     <string name="display_secondary">（セカンド）</string>
     <string name="display_info_line">  Display %1$d: %2$d × %3$d %4$s</string>
     <string name="display_missing">セカンド画面が見つかりません。</string>
-    <string name="main_display_warning">WingRDP（入力）はセカンドディスプレイで起動してください。\n表示されない場合は、端末設定の「セカンドスクリーン」アプリ一覧に WingRDP（入力）を追加してください。</string>
+    <string name="main_display_warning">LG Wing では WingRDP（入力）をセカンドディスプレイで起動してください。セカンドディスプレイが検出されない場合は、端末設定の「セカンドスクリーン」アプリ一覧に WingRDP（入力）を追加してください。代替として、この画面でパッドを起動することもできます。</string>
     <string name="status_starting">[%1$s] 起動中…</string>
     <string name="status_display_state">[%1$s] %2$s</string>
     <string name="status_connecting">接続中…</string>
