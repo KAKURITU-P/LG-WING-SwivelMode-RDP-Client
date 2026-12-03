@@ -178,16 +178,23 @@ class KeyboardView @JvmOverloads constructor(
             val totalWeight = defs.sumOf { it.weight.toDouble() }.toFloat()
             var left = 0f
             val top = r * rowH
-            val cy = top + rowH / 2f
+            val bottom = top + rowH
             for (c in defs.indices) {
                 val key = defs[c]
                 val kw = key.weight / totalWeight * w
                 val right = left + kw
                 val isSpacer = key.scancode < 0 && key.unicodeCodePoint == null
                 if (!isSpacer) {
-                    val cx = (left + right) / 2f
-                    val dx = x - cx
-                    val dy = y - cy
+                    val dx = when {
+                        x < left -> left - x
+                        x > right -> x - right
+                        else -> 0f
+                    }
+                    val dy = when {
+                        y < top -> top - y
+                        y > bottom -> y - bottom
+                        else -> 0f
+                    }
                     val d2 = dx * dx + dy * dy
                     if (d2 < bestD2) {
                         bestD2 = d2

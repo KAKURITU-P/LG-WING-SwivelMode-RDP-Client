@@ -176,7 +176,7 @@ class TouchPadView @JvmOverloads constructor(
         lastY = y
         totalDist = 0f
 
-        if (y >= moveAreaBottom()) {
+        if (y >= moveAreaBottom() && y >= 0f) {
             if (isScrollZone(x)) {
                 gesture = Gesture.SCROLL
             } else if (x < scrollLeft() / 2f) {
@@ -188,11 +188,11 @@ class TouchPadView @JvmOverloads constructor(
                 listener?.onButton("right", true)
                 invalidate()
             }
-        } else if (isScrollZone(x)) {
+        } else if (isScrollZone(x) && y >= 0f) {
             gesture = Gesture.SCROLL
         } else {
             gesture = Gesture.MOVE
-            handler.postDelayed(longPressRunnable, LONG_PRESS_TIME)
+            if (y >= 0f) handler.postDelayed(longPressRunnable, LONG_PRESS_TIME)
         }
     }
 

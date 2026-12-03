@@ -5,16 +5,16 @@
 ### 日本語
 
 - Input のトラックパッドで、下部の右クリックボタンを押したまま上の移動エリアを別指で動かすと、右クリックドラッグできるようにしました。左クリックボタン押下中も同様に移動できます。
-- キーボードのタッチ判定を、矩形境界ではなく最寄りキー中心ベースに変更し、打鍵ミスを減らしました。
+- キーボードのタッチ判定を、矩形境界ではなくキー矩形までの距離ベースに変更し、Space付近で c/v など隣接キーが誤反応しにくくしました。
 - キーボードとトラックパッドの間に少し余白を追加し、トラックパッド操作時に Space を誤タップしにくくしました。
-- 直前に文字キー入力がない状態で Space を押し始めた場合、すぐ動かしたときだけトラックパッド操作として扱い、タップ/長押しは通常の Space 入力になるようにしました（反応遅延と誤右クリックを軽減）。
+- 直前に文字キー入力がない状態で Space を押し始めた場合、すぐ動かしたときだけトラックパッド操作として扱い、タップ/長押しは通常の Space 入力になるようにしました。Spaceからドラッグ開始した場合は誤右クリックを発生させません。
 
 ### English
 
 - On the Input trackpad, you can now right-click-drag by holding the bottom-right click button and moving another finger in the upper movement area. The same movement works while holding the bottom-left click button.
-- Changed keyboard hit detection from strict rectangle boundaries to nearest-key-center selection to reduce mistaps.
+- Changed keyboard hit detection to nearest-key-rectangle distance to reduce accidental c/v presses near Space.
 - Added a small gap between the keyboard and trackpad to make accidental Space taps less likely.
-- If Space is pressed when there was no recent non-Space key tap, only immediate movement is treated as trackpad input; tap/hold still sends normal Space to reduce lag and accidental right-clicks.
+- If Space is pressed when there was no recent non-Space key tap, only immediate movement is treated as trackpad input; tap/hold still sends normal Space. Dragging from Space no longer triggers an accidental right-click.
 
 ## v1.1.1 — 橋渡しリリース / Bridge release（旧 debug 鍵で署名 / signed with the old debug key）
 
