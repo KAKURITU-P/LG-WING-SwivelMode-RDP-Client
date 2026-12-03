@@ -63,6 +63,7 @@ class TouchPadView @JvmOverloads constructor(
     private var totalDist = 0f
     private var scrollRemainderX = 0f
     private var scrollRemainderY = 0f
+    private var twoFingerScrollSent = false
 
     private val buttonStripHeightPx = 48f * resources.displayMetrics.density
 
@@ -219,6 +220,7 @@ class TouchPadView @JvmOverloads constructor(
                 lastB_Y = event.getY(event.actionIndex)
                 scrollRemainderX = 0f
                 scrollRemainderY = 0f
+                twoFingerScrollSent = false
                 totalDist = 0f
                 downTime = event.eventTime
                 activePointerId = NO_POINTER
@@ -301,7 +303,10 @@ class TouchPadView @JvmOverloads constructor(
         val scrollY = scaledY.toInt()
         scrollRemainderX = scaledX - scrollX
         scrollRemainderY = scaledY - scrollY
-        if (scrollX != 0 || scrollY != 0) listener?.onScroll(scrollX, scrollY)
+        if (scrollX != 0 || scrollY != 0) {
+            twoFingerScrollSent = true
+            listener?.onScroll(scrollX, scrollY)
+        }
 
         lastA_X = ax
         lastA_Y = ay
@@ -339,7 +344,7 @@ class TouchPadView @JvmOverloads constructor(
 
     private fun handleTwoFingerPointerUp(event: MotionEvent, liftedId: Int) {
         if (event.pointerCount == 2) {
-            if (totalDist < TAP_MAX_DIST && event.eventTime - downTime < TAP_MAX_TIME) {
+            if (!twoFingerScrollSent && totalDist < TAP_MAX_DIST && event.eventTime - downTime < TAP_MAX_TIME) {
                 listener?.onTap("right")
             }
             val remainingId = remainingPointerId(event, liftedId)
@@ -481,6 +486,7 @@ class TouchPadView @JvmOverloads constructor(
         totalDist = 0f
         scrollRemainderX = 0f
         scrollRemainderY = 0f
+        twoFingerScrollSent = false
     }
 
     override fun onDetachedFromWindow() {

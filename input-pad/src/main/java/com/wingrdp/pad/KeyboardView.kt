@@ -13,6 +13,7 @@ import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 
 
 class KeyboardView @JvmOverloads constructor(
@@ -201,14 +202,18 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private var delegatePointerId = -1
+    private var pendingSpacePointerId = -1
+    private var pendingSpaceX = 0f
+    private var pendingSpaceY = 0f
     private var recentNonSpaceTap = false
+    private val touchSlop by lazy { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val idx = if (event.actionMasked == MotionEvent.ACTION_DOWN) 0 else event.actionIndex
                 val pid = event.getPointerId(idx)
-                if (delegatePointerId != -1) return true
+                if (delegatePointerId != -1 || pendingSpacePointerId != -1) return true
 
                 val hit = keyAt(event.getX(idx), event.getY(idx))
                 val key = rows.getOrNull(hit.first)?.getOrNull(hit.second)
@@ -216,12 +221,15 @@ class KeyboardView @JvmOverloads constructor(
                     !recentNonSpaceTap && key?.scancode == SPACE_SCANCODE &&
                     touchDelegate != null
                 ) {
-                    setPressed(-1, -1)
+                    setPressed(hit)
                     cancelRepeat()
                     cancelSym()
                     symFired = false
-                    delegatePointerId = pid
-                    return dispatchToTouchpad(event)
+                    pendingSpacePointerId = pid
+                    pendingSpaceX = event.getX(idx)
+                    pendingSpaceY = event.getY(idx)
+                    scheduleRepeat()
+                    return true
                 }
 
                 setPressed(hit)
@@ -236,6 +244,26 @@ class KeyboardView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (delegatePointerId != -1) return dispatchToTouchpad(event)
+                if (pendingSpacePointerId != -1) {
+                    val idx = event.findPointerIndex(pendingSpacePointerId)
+                    if (idx >= 0) {
+                        val dx = event.getX(idx) - pendingSpaceX
+                        val dy = event.getY(idx) - pendingSpaceY
+                        if (dx * dx + dy * dy > touchSlop * touchSlop) {
+                            pendingSpacePointerId = -1
+                            setPressed(-1, -1)
+                            delegatePointerId = event.getPointerId(idx)
+                            recentNonSpaceTap = false
+                            val down = MotionEvent.obtain(
+                                event.downTime, event.eventTime, MotionEvent.ACTION_DOWN,
+                                pendingSpaceX, pendingSpaceY + height.toFloat(), 0
+                            )
+                            try { touchDelegate?.invoke(down) } finally { down.recycle() }
+                            return dispatchToTouchpad(event)
+                        }
+                    }
+                    return true
+                }
                 val p = keyAt(event.x, event.y)
                 if (p.first != pressedRow || p.second != pressedCol) {
                     setPressed(p)
@@ -250,10 +278,15 @@ class KeyboardView @JvmOverloads constructor(
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> {
-                if (delegatePointerId != -1 && event.getPointerId(event.actionIndex) == delegatePointerId) {
+                val pid = event.getPointerId(event.actionIndex)
+                if (delegatePointerId != -1 && pid == delegatePointerId) {
                     val handled = dispatchToTouchpad(event)
                     delegatePointerId = -1
                     return handled
+                }
+                if (pendingSpacePointerId != -1 && pid == pendingSpacePointerId) {
+                    pendingSpacePointerId = -1
+                    return handleKeyRelease(isCancel = false)
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -262,22 +295,30 @@ class KeyboardView @JvmOverloads constructor(
                     delegatePointerId = -1
                     return handled
                 }
-                val key = currentKey()
-                cancelRepeat()
-                cancelSym()
-                pressedRow = -1
-                pressedCol = -1
-                if (event.actionMasked == MotionEvent.ACTION_UP && key != null && !symFired) {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    recentNonSpaceTap = key.scancode != SPACE_SCANCODE
-                    onKeyReleased(key)
-                } else if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    recentNonSpaceTap = false
+                if (pendingSpacePointerId != -1) {
+                    pendingSpacePointerId = -1
                 }
-                symFired = false
-                invalidate()
+                return handleKeyRelease(isCancel = event.actionMasked == MotionEvent.ACTION_CANCEL)
             }
         }
+        return true
+    }
+
+    private fun handleKeyRelease(isCancel: Boolean): Boolean {
+        val key = currentKey()
+        cancelRepeat()
+        cancelSym()
+        pressedRow = -1
+        pressedCol = -1
+        if (!isCancel && key != null && !symFired) {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            recentNonSpaceTap = key.scancode != SPACE_SCANCODE
+            onKeyReleased(key)
+        } else if (!isCancel) {
+            recentNonSpaceTap = false
+        }
+        symFired = false
+        invalidate()
         return true
     }
 
