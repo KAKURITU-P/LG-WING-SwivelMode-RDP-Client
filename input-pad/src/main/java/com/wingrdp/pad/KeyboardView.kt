@@ -164,16 +164,39 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun keyAt(x: Float, y: Float): Pair<Int, Int> {
-        val rowH = height.toFloat() / rows.size
-        val r = (y / rowH).toInt().coerceIn(0, rows.size - 1)
-        val defs = rows[r]
-        val totalWeight = defs.sumOf { it.weight.toDouble() }.toFloat()
-        var acc = 0f
-        for (i in defs.indices) {
-            acc += defs[i].weight / totalWeight * width
-            if (x <= acc) return r to i
+        val rowCount = rows.size
+        val rowH = height.toFloat() / rowCount
+        val w = width.toFloat()
+        var bestRow = 0
+        var bestCol = 0
+        var bestD2 = Float.MAX_VALUE
+
+        for (r in 0 until rowCount) {
+            val defs = rows[r]
+            val totalWeight = defs.sumOf { it.weight.toDouble() }.toFloat()
+            var left = 0f
+            val top = r * rowH
+            val cy = top + rowH / 2f
+            for (c in defs.indices) {
+                val key = defs[c]
+                val kw = key.weight / totalWeight * w
+                val right = left + kw
+                val isSpacer = key.scancode < 0 && key.unicodeCodePoint == null
+                if (!isSpacer) {
+                    val cx = (left + right) / 2f
+                    val dx = x - cx
+                    val dy = y - cy
+                    val d2 = dx * dx + dy * dy
+                    if (d2 < bestD2) {
+                        bestD2 = d2
+                        bestRow = r
+                        bestCol = c
+                    }
+                }
+                left = right
+            }
         }
-        return r to defs.lastIndex
+        return bestRow to bestCol
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

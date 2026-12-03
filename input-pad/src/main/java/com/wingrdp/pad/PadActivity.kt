@@ -173,7 +173,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         ))
         root.addView(touchpad, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f
-        ))
+        ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() })
         setContentView(root)
     }
 
