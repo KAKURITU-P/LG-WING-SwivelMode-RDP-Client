@@ -137,6 +137,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
             sensitivity = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getFloat(KEY_CURSOR_SPEED, 1.0f).coerceIn(0.5f, 3.0f)
         }
+        keyboard.touchDelegate = { ev -> touchpad.dispatchTouchEvent(ev) }
 
         hapticsButton = TextView(this).apply {
             textSize = 12f

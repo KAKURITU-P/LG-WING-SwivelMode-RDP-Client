@@ -28,6 +28,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     var listener: Listener? = null
+    var touchDelegate: ((MotionEvent) -> Boolean)? = null
 
 
     fun toggleFnMode() {
@@ -199,21 +200,42 @@ class KeyboardView @JvmOverloads constructor(
         return bestRow to bestCol
     }
 
+    private var delegatePointerId = -1
+    private var recentNonSpaceTap = false
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val idx = if (event.actionMasked == MotionEvent.ACTION_DOWN) 0 else event.actionIndex
-                setPressed(keyAt(event.getX(idx), event.getY(idx)))
+                val pid = event.getPointerId(idx)
+                if (delegatePointerId != -1) return true
+
+                val hit = keyAt(event.getX(idx), event.getY(idx))
+                val key = rows.getOrNull(hit.first)?.getOrNull(hit.second)
+                if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                    !recentNonSpaceTap && key?.scancode == SPACE_SCANCODE &&
+                    touchDelegate != null
+                ) {
+                    setPressed(-1, -1)
+                    cancelRepeat()
+                    cancelSym()
+                    symFired = false
+                    delegatePointerId = pid
+                    return dispatchToTouchpad(event)
+                }
+
+                setPressed(hit)
                 cancelRepeat()
                 cancelSym()
                 symFired = false
-                val key = currentKey() ?: return true
-                if (key.scancode >= 0 && key.scancode != CAPS_LOCK_SCANCODE &&
-                    !key.isModifier && !key.isFnToggle && !key.isSymbolToggle) {
-                    if (key.symLabel != null) scheduleSym() else scheduleRepeat()
+                val pressedKey = currentKey() ?: return true
+                if (pressedKey.scancode >= 0 && pressedKey.scancode != CAPS_LOCK_SCANCODE &&
+                    !pressedKey.isModifier && !pressedKey.isFnToggle && !pressedKey.isSymbolToggle) {
+                    if (pressedKey.symLabel != null) scheduleSym() else scheduleRepeat()
                 }
             }
             MotionEvent.ACTION_MOVE -> {
+                if (delegatePointerId != -1) return dispatchToTouchpad(event)
                 val p = keyAt(event.x, event.y)
                 if (p.first != pressedRow || p.second != pressedCol) {
                     setPressed(p)
@@ -227,7 +249,19 @@ class KeyboardView @JvmOverloads constructor(
                     }
                 }
             }
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (delegatePointerId != -1 && event.getPointerId(event.actionIndex) == delegatePointerId) {
+                    val handled = dispatchToTouchpad(event)
+                    delegatePointerId = -1
+                    return handled
+                }
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (delegatePointerId != -1) {
+                    val handled = dispatchToTouchpad(event)
+                    delegatePointerId = -1
+                    return handled
+                }
                 val key = currentKey()
                 cancelRepeat()
                 cancelSym()
@@ -235,13 +269,37 @@ class KeyboardView @JvmOverloads constructor(
                 pressedCol = -1
                 if (event.actionMasked == MotionEvent.ACTION_UP && key != null && !symFired) {
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    recentNonSpaceTap = key.scancode != SPACE_SCANCODE
                     onKeyReleased(key)
+                } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    recentNonSpaceTap = false
                 }
                 symFired = false
                 invalidate()
             }
         }
         return true
+    }
+
+    private fun dispatchToTouchpad(event: MotionEvent): Boolean {
+        val delegate = touchDelegate ?: return false
+        val mapped = MotionEvent.obtain(event)
+        mapped.offsetLocation(0f, height.toFloat())
+        return try {
+            delegate(mapped)
+        } finally {
+            mapped.recycle()
+        }
+    }
+
+    private fun setPressed(row: Int, col: Int) {
+        pressedRow = row
+        pressedCol = col
+        invalidate()
+    }
+
+    private fun setPressed(p: Pair<Int, Int>) {
+        setPressed(p.first, p.second)
     }
 
     private fun setPressed(p: Pair<Int, Int>) {
@@ -362,6 +420,7 @@ class KeyboardView @JvmOverloads constructor(
         private const val SYM_LONG_PRESS = 300L
         private const val CAPS_LOCK_SCANCODE = 0x3A
         private const val ENTER_SCANCODE = 0x1C
+        private const val SPACE_SCANCODE = 0x39
         private const val LABEL_BASE_SIZE = 30f
         private const val LABEL_MIN_SIZE = 24f
         private const val LABEL_HINT_SIZE = 16f
