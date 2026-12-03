@@ -302,12 +302,6 @@ class KeyboardView @JvmOverloads constructor(
         setPressed(p.first, p.second)
     }
 
-    private fun setPressed(p: Pair<Int, Int>) {
-        pressedRow = p.first
-        pressedCol = p.second
-        invalidate()
-    }
-
     private fun currentKey(): KeyDef? {
         if (pressedRow < 0) return null
         return rows[pressedRow].getOrNull(pressedCol)
