@@ -1,5 +1,15 @@
 ﻿# リリースノート / Release notes
 
+## v1.2.10-pre ? v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
+
+### 日本語
+
+- Input のトラックパッドで、下部の右クリックボタンを押したまま上の移動エリアを別指で動かすと、右クリックドラッグできるようにしました。左クリックボタン押下中も同様に移動できます。
+
+### English
+
+- On the Input trackpad, you can now right-click-drag by holding the bottom-right click button and moving another finger in the upper movement area. The same movement works while holding the bottom-left click button.
+
 ## v1.1.1 — 橋渡しリリース / Bridge release（旧 debug 鍵で署名 / signed with the old debug key）
 
 ### 日本語

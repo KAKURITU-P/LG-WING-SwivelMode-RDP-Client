@@ -46,6 +46,7 @@ class TouchPadView @JvmOverloads constructor(
     private val handler = Handler(Looper.getMainLooper())
     private var gesture = Gesture.IDLE
     private var activePointerId = NO_POINTER
+    private var movePointerId = NO_POINTER
     private var scrollPointerA = NO_POINTER
     private var scrollPointerB = NO_POINTER
     private var longPressFired = false
@@ -196,6 +197,8 @@ class TouchPadView @JvmOverloads constructor(
 
     private fun handlePointerDown(event: MotionEvent) {
         val newId = event.getPointerId(event.actionIndex)
+        val x = event.getX(event.actionIndex)
+        val y = event.getY(event.actionIndex)
         when (gesture) {
             Gesture.MOVE, Gesture.SCROLL -> {
                 handler.removeCallbacks(longPressRunnable)
@@ -220,7 +223,12 @@ class TouchPadView @JvmOverloads constructor(
                 downTime = event.eventTime
                 activePointerId = NO_POINTER
             }
-            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT,
+            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT -> {
+                if (movePointerId == NO_POINTER && y < moveAreaBottom() && !isScrollZone(x)) {
+                    movePointerId = newId
+                    setLastPosition(event, newId)
+                }
+            }
             Gesture.TWO_FINGER_SCROLL, Gesture.IDLE -> Unit
         }
     }
@@ -230,8 +238,20 @@ class TouchPadView @JvmOverloads constructor(
             Gesture.MOVE -> moveActivePointer(event)
             Gesture.SCROLL -> scrollActivePointer(event)
             Gesture.TWO_FINGER_SCROLL -> scrollWithTwoPointers(event)
-            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT, Gesture.IDLE -> Unit
+            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT -> moveHeldButtonPointer(event)
+            Gesture.IDLE -> Unit
         }
+    }
+
+    private fun moveHeldButtonPointer(event: MotionEvent) {
+        if (movePointerId == NO_POINTER) return
+        val index = event.findPointerIndex(movePointerId)
+        if (index < 0) return
+        val x = event.getX(index)
+        val y = event.getY(index)
+        emitMove(x - lastX, y - lastY)
+        lastX = x
+        lastY = y
     }
 
     private fun moveActivePointer(event: MotionEvent) {
@@ -310,7 +330,10 @@ class TouchPadView @JvmOverloads constructor(
                     }
                 }
             }
-            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT, Gesture.IDLE -> Unit
+            Gesture.BUTTON_LEFT, Gesture.BUTTON_RIGHT -> {
+                if (liftedId == movePointerId) movePointerId = NO_POINTER
+            }
+            Gesture.IDLE -> Unit
         }
     }
 
@@ -449,6 +472,7 @@ class TouchPadView @JvmOverloads constructor(
     private fun resetGestureState() {
         gesture = Gesture.IDLE
         activePointerId = NO_POINTER
+        movePointerId = NO_POINTER
         scrollPointerA = NO_POINTER
         scrollPointerB = NO_POINTER
         longPressFired = false
