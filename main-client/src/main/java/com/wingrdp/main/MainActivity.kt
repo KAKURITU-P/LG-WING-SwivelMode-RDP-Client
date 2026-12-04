@@ -927,12 +927,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             AndroidInputInjector.State.READY -> {
                 if (androidInputArmed) {
                     disarmAndroidInput("button")
+                } else if (session?.isConnected == true) {
+                    // RDP と Android 操作は排他。パッドはどちらかにしかつながらないため、
+                    // 接続中には切断してから有効にする（onDisconnected で有効化）
+                    armAfterRdpDisconnect = true
+                    session?.disconnect()
                 } else {
-                    androidInjector.resetCursor()
-                    androidInputArmed = true
-                    appendLog(getString(R.string.log_android_input_armed))
-                    refreshAndroidInputButton()
-                    ensureAndroidCursorOverlay()
+                    armAndroidInput()
                 }
             }
             AndroidInputInjector.State.PERMISSION_NEEDED -> androidInjector.requestPermission()
@@ -945,6 +946,18 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 .setPositiveButton(R.string.ok, null)
                 .show()
         }
+    }
+
+    /** RDP 切断後に Android 操作を有効にするためのフラグ（onDisconnected で消費） */
+    private var armAfterRdpDisconnect = false
+
+    private fun armAndroidInput() {
+        androidInjector.resetCursor()
+        androidInputArmed = true
+        cursorOverlay.setSuppressed(true)
+        appendLog(getString(R.string.log_android_input_armed))
+        refreshAndroidInputButton()
+        ensureAndroidCursorOverlay()
     }
 
     private fun refreshAndroidInputButton() {
@@ -998,6 +1011,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         if (!androidInputArmed) return
         androidInputArmed = false
         androidInjector.releaseAll()
+        cursorOverlay.setSuppressed(false)
         refreshAndroidInputButton()
         // 期待せず OFF になったときに原因を追えるよう、理由を残す
         appendLog("${getString(R.string.log_android_input_disarmed)} ($reason)")
@@ -1081,6 +1095,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onDisconnected(reason: String) = runOnUiThread {
         disarmAndroidInput("rdp disconnected: $reason")
+        if (armAfterRdpDisconnect) {
+            armAfterRdpDisconnect = false
+            armAndroidInput()
+        }
         appendLog(getString(R.string.log_disconnected, reason))
         pendingRdpConnection = null
         padLaunchedForSession = false

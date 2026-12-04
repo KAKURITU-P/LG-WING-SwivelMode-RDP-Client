@@ -108,12 +108,16 @@ class AndroidInputInjector(private val context: Context) {
     private val hidConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val service = IHidInput.Stub.asInterface(binder)
-            val ok = runCatching { service.status() == 1 }
-                .onFailure { lastError = it.message ?: "HID device creation failed" }
-                .getOrDefault(false)
-            if (ok) hid = service else hidUnavailable = true
-            hidBinding = false
-            onStateChanged?.invoke(state())
+            // 仮想デバイスの生成は 1～2 秒待つ。ここはメインスレッドなので、
+            // そのまま待つと Display ごと固まり、Input の操作も止まる。別スレッドで行う。
+            Thread({
+                val ok = runCatching { service.status() == 1 }
+                    .onFailure { lastError = it.message ?: "HID device creation failed" }
+                    .getOrDefault(false)
+                if (ok) hid = service else hidUnavailable = true
+                hidBinding = false
+                onStateChanged?.invoke(state())
+            }, "wingrdp-hid-status").start()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -664,8 +668,12 @@ class AndroidInputInjector(private val context: Context) {
 
     companion object {
         private const val SENSITIVITY = 2
-        /** パッドのスクロール量 この値で HID ホイール 1 目盛り */
-        private const val HID_SCROLL_DIVISOR = 6f
+        /**
+         * パッドのスクロール量 この値で HID ホイール 1 目盛り。
+         * パッドの量は「指の移動ピクセル × 1.5」なので、指約 80px で 1 目盛り。
+         * Android は 1 目盛りで大きくスクロールするため、物理マウスと同じ目盛り数に合わせる。
+         */
+        private const val HID_SCROLL_DIVISOR = 120f
         private const val TAG = "WingRDP"
     }
 }

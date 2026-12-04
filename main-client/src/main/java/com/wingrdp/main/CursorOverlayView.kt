@@ -21,6 +21,7 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
     private var posX = 0f
     private var posY = 0f
     private var visible = false
+    private var suppressed = false
     private var remoteW = 0
     private var remoteH = 0
 
@@ -58,7 +59,19 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
             cursor = bitmap
             hotX = hx
             hotY = hy
-            visible = true
+            visible = !suppressed
+            invalidate()
+        }
+    }
+
+    /**
+     * Android 操作モード中はリモートカーソルを出さない。
+     * 出しっぱなしにすると、端末側のポインターと矢印が 2 つ見えるため。
+     */
+    fun setSuppressed(value: Boolean) {
+        post {
+            suppressed = value
+            if (suppressed) visible = false
             invalidate()
         }
     }
@@ -72,7 +85,7 @@ class CursorOverlayView(context: Context) : View(context), FreerdpSession.Cursor
             }
             posX = x
             posY = y
-            visible = true
+            visible = !suppressed
             invalidate()
         }
     }

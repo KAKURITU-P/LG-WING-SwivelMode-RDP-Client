@@ -34,6 +34,7 @@
             android:name=".PadActivity"
             android:exported="false"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density"
             android:showOnLockScreen="false" />
     </application>
 </manifest>
