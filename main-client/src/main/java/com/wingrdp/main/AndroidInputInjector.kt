@@ -407,7 +407,7 @@ class AndroidInputInjector(private val context: Context) {
             var needShift = shift
             // 円記号は US 配列に無いのでバックスラッシュとして出す
             val symbol = if (padLayoutIsJis()) {
-                jisKeyToChar(sc, shift)?.let { if (it == '￥') '\' else it }
+                jisKeyToChar(sc, shift)?.let { if (it == '￥') '\\' else it }
             } else {
                 null
             }
