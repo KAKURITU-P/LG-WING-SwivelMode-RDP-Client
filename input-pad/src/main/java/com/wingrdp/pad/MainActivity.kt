@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
+        DisplayCompat.keepFocusOnMainDisplay(this)
 
         // Keep the launcher visible on the main display. Some devices may not
         // expose the Wing secondary display until it is enabled as a Second Screen

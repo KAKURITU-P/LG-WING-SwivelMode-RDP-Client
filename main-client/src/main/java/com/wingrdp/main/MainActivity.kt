@@ -59,9 +59,9 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var androidInputButton: Button
     private val androidInjector by lazy { AndroidInputInjector(this) }
     private val androidCursorOverlay by lazy { AndroidCursorOverlay(this) }
-    private val androidArmHandler = Handler(Looper.getMainLooper())
     @Volatile
-    private var androidArmedUntil = 0L
+    /** Android 操作モードが ON か。タイマーでは自動 OFF にしない（明示 OFF・切断・終了時のみ） */
+    private var androidInputArmed = false
     private var cursorOverlayRequested = false
     private val displayManager by lazy {
         getSystemService(DISPLAY_SERVICE) as DisplayManager
@@ -180,7 +180,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     override fun onDestroy() {
-        androidArmHandler.removeCallbacksAndMessages(null)
         androidCursorOverlay.hide()
         PadInputBridge.sink = null
         androidInjector.destroy()
@@ -926,14 +925,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private fun onAndroidInputButtonClicked() {
         when (androidInjector.state()) {
             AndroidInputInjector.State.READY -> {
-                if (androidArmedUntil > 0L) {
+                if (androidInputArmed) {
                     disarmAndroidInput()
                 } else {
                     androidInjector.resetCursor()
-                    androidArmedUntil = SystemClock.uptimeMillis() + ANDROID_ARM_MS
+                    androidInputArmed = true
                     appendLog(getString(R.string.log_android_input_armed))
                     refreshAndroidInputButton()
-                    scheduleAndroidArmRefresh()
                     ensureAndroidCursorOverlay()
                 }
             }
@@ -951,11 +949,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     private fun refreshAndroidInputButton() {
         if (!::androidInputButton.isInitialized) return
-        val armed = androidArmedUntil > SystemClock.uptimeMillis()
+        val armed = androidInputArmed
         androidInputButton.text = getString(
             if (armed) R.string.android_input_on else R.string.android_input_off
         )
-        if (armed) {
+        if (armed && !androidInjector.usesSystemPointer()) {
             androidCursorOverlay.show(
                 androidInjector.cursorPositionX(),
                 androidInjector.cursorPositionY(),
@@ -978,7 +976,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         androidCursorOverlay.requestPermissionAsync { granted ->
             cursorOverlayRequested = false
             if (granted) {
-                if (androidArmedUntil > SystemClock.uptimeMillis()) {
+                if (androidInputArmed && !androidInjector.usesSystemPointer()) {
                     androidCursorOverlay.show(
                         androidInjector.cursorPositionX(),
                         androidInjector.cursorPositionY(),
@@ -996,31 +994,15 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
     }
 
-    private fun scheduleAndroidArmRefresh() {
-        androidArmHandler.removeCallbacksAndMessages(null)
-        androidArmHandler.postDelayed(object : Runnable {
-            override fun run() {
-                if (androidArmedUntil <= 0L) return
-                if (SystemClock.uptimeMillis() >= androidArmedUntil) {
-                    disarmAndroidInput()
-                } else {
-                    refreshAndroidInputButton()
-                    androidArmHandler.postDelayed(this, 1000L)
-                }
-            }
-        }, 1000L)
-    }
-
     private fun disarmAndroidInput() {
-        if (androidArmedUntil <= 0L) return
-        androidArmedUntil = 0L
-        androidArmHandler.removeCallbacksAndMessages(null)
+        if (!androidInputArmed) return
+        androidInputArmed = false
+        androidInjector.releaseAll()
         refreshAndroidInputButton()
         appendLog(getString(R.string.log_android_input_disarmed))
     }
 
     private fun handleAndroidInputEvent(o: JSONObject) {
-        androidArmedUntil = SystemClock.uptimeMillis() + ANDROID_ARM_MS
         try {
             when (o.optString("t")) {
                 "key" -> androidInjector.onKey(
@@ -1149,7 +1131,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                     }
                 }
                 else -> {
-                    if (trusted && androidArmedUntil > SystemClock.uptimeMillis() &&
+                    if (trusted && androidInputArmed &&
                         isAndroidInputEvent(type)
                     ) {
                         handleAndroidInputEvent(event)
@@ -1202,7 +1184,6 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     companion object {
 
         private const val SENSITIVITY = 2
-        private const val ANDROID_ARM_MS = 5000L
         private const val TAG = "WingRDP"
         private const val REQ_SETTINGS = 1001
         private const val DEFAULT_INPUT_PACKAGE = "com.wingrdp.pad"

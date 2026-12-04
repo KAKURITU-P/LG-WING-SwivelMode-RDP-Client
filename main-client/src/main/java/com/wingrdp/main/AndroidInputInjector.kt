@@ -1,6 +1,9 @@
 package com.wingrdp.main
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -23,9 +26,15 @@ import java.lang.reflect.Method
  * Experimental Android-side input injection through Shizuku.
  *
  * Only called by MainActivity after the user explicitly armed Android input.
- * Shizuku runs the binder call as shell, so INJECT_EVENTS is available without
+ *
+ * 2 経路を持つ。
+ * - HID (優先): Shizuku UserService が /dev/uhid に本物のマウス／キーボードを作る。
+ *   OS がポインターを描き、クリック・スクロール・物理キーボードとして扱われる
+ *   （ソフトキーボードが出ない）。
+ * - injectInputEvent (フォールバック): HID デバイスが作れない環境向けの従来経路。
+ *   Shizuku runs the binder call as shell, so INJECT_EVENTS is available without
  * root. IInputManager is a non-SDK interface, hence the reflection plus
- * HiddenApiBypass. Device support is experimental.
+ * HiddenApiBypass.
  */
 class AndroidInputInjector(private val context: Context) {
 
@@ -51,6 +60,13 @@ class AndroidInputInjector(private val context: Context) {
     private var injectMethod: Method? = null
     private var setActionButtonMethod: Method? = null
 
+    /** 接続済みの HID UserService。null ならフォールバック経路を使う */
+    @Volatile
+    private var hid: IHidInput? = null
+    private var hidBinding = false
+    private var hidUnavailable = false
+    private var hidButtons = 0
+
     private var screenW = 1080f
     private var screenH = 2340f
     private var cursorX = 0f
@@ -75,6 +91,38 @@ class AndroidInputInjector(private val context: Context) {
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         controller = null
         injectMethod = null
+        hid = null
+    }
+
+    private val hidServiceArgs by lazy {
+        Shizuku.UserServiceArgs(ComponentName(context, HidInputService::class.java))
+            .daemon(false)
+            .processNameSuffix("HidInput")
+            .debuggable((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+            .version(1)
+    }
+
+    private val hidConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            val service = IHidInput.Stub.asInterface(binder)
+            val ok = runCatching { service.status() == 1 }
+                .onFailure { lastError = it.message ?: "HID device creation failed" }
+                .getOrDefault(false)
+            if (ok) hid = service else hidUnavailable = true
+            hidBinding = false
+            onStateChanged?.invoke(state())
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            hid = null
+            hidBinding = false
+        }
+
+        override fun onBindingDied(name: ComponentName?) {
+            hid = null
+            hidBinding = false
+            hidUnavailable = false
+        }
     }
 
     init {
@@ -87,7 +135,14 @@ class AndroidInputInjector(private val context: Context) {
         runCatching { Shizuku.removeRequestPermissionResultListener(permissionListener) }
         runCatching { Shizuku.removeBinderReceivedListener(binderReceivedListener) }
         runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
+        runCatching {
+            if (hidBinding) Shizuku.unbindUserService(hidServiceArgs, hidConnection, true)
+        }
+        hid = null
     }
+
+    /** OS 自身がポインターを描く（HID 経路）か。画面上の矢印はこの場合不要 */
+    fun usesSystemPointer(): Boolean = hid != null
 
     fun state(): State {
         val granted = try {
@@ -139,6 +194,14 @@ class AndroidInputInjector(private val context: Context) {
         ).apply { isAccessible = true }
         // Hidden API. Required for ACTION_BUTTON_PRESS/RELEASE, which mouse-aware
         // apps (Chrome, WebView, ...) use instead of ACTION_DOWN/UP.
+        // HID デバイスの生成は時間がかかるので非同期で行う。
+        // 繋がるまでの間はフォールバック経路が使われる。
+        val shizukuAlive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        if (!hidBinding && hid == null && !hidUnavailable && shizukuAlive) {
+            hidBinding = true
+            runCatching { Shizuku.bindUserService(hidServiceArgs, hidConnection) }
+                .onFailure { hidBinding = false }
+        }
         setActionButtonMethod = runCatching {
             MotionEvent::class.java.getDeclaredMethod(
                 "setActionButton",
@@ -231,6 +294,58 @@ class AndroidInputInjector(private val context: Context) {
         ) as? KeyEvent) ?: KeyEvent(now, now, action, keyCode, 0, metaState)
     }
 
+    /** HID の修飾ビット (LCtrl, LShift, LAlt, LGUI) */
+    private fun hidMods(ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean): Int {
+        var bits = 0
+        if (ctrl) bits = bits or 0x01
+        if (shift) bits = bits or 0x02
+        if (alt) bits = bits or 0x04
+        if (win) bits = bits or 0x08
+        return bits
+    }
+
+    /** Android keycode → HID Usage ID (Keyboard / Keypad page 0x07) */
+    private fun keycodeToUsage(code: Int): Int = when (code) {
+        KeyEvent.KEYCODE_A -> 0x04
+        in KeyEvent.KEYCODE_B..KeyEvent.KEYCODE_Z -> code - KeyEvent.KEYCODE_A + 0x04
+        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> code - KeyEvent.KEYCODE_0 + 0x1E
+        KeyEvent.KEYCODE_ENTER -> 0x28
+        KeyEvent.KEYCODE_ESCAPE -> 0x29
+        KeyEvent.KEYCODE_DEL -> 0x2A
+        KeyEvent.KEYCODE_TAB -> 0x2B
+        KeyEvent.KEYCODE_SPACE -> 0x2C
+        KeyEvent.KEYCODE_MINUS -> 0x2D
+        KeyEvent.KEYCODE_EQUALS -> 0x2E
+        KeyEvent.KEYCODE_LEFT_BRACKET -> 0x2F
+        KeyEvent.KEYCODE_RIGHT_BRACKET -> 0x30
+        KeyEvent.KEYCODE_BACKSLASH -> 0x31
+        KeyEvent.KEYCODE_SEMICOLON -> 0x33
+        KeyEvent.KEYCODE_APOSTROPHE -> 0x34
+        KeyEvent.KEYCODE_GRAVE -> 0x35
+        KeyEvent.KEYCODE_COMMA -> 0x36
+        KeyEvent.KEYCODE_PERIOD -> 0x37
+        KeyEvent.KEYCODE_SLASH -> 0x38
+        KeyEvent.KEYCODE_CAPS_LOCK -> 0x39
+        in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> code - KeyEvent.KEYCODE_F1 + 0x3A
+        KeyEvent.KEYCODE_INSERT -> 0x49
+        KeyEvent.KEYCODE_MOVE_HOME -> 0x4A
+        KeyEvent.KEYCODE_PAGE_UP -> 0x4B
+        KeyEvent.KEYCODE_FORWARD_DEL -> 0x4C
+        KeyEvent.KEYCODE_MOVE_END -> 0x4D
+        KeyEvent.KEYCODE_PAGE_DOWN -> 0x4E
+        KeyEvent.KEYCODE_DPAD_RIGHT -> 0x4F
+        KeyEvent.KEYCODE_DPAD_LEFT -> 0x50
+        KeyEvent.KEYCODE_DPAD_DOWN -> 0x51
+        KeyEvent.KEYCODE_DPAD_UP -> 0x52
+        KeyEvent.KEYCODE_MENU -> 0x65
+        KeyEvent.KEYCODE_CTRL_LEFT -> 0xE0
+        KeyEvent.KEYCODE_SHIFT_LEFT -> 0xE1
+        KeyEvent.KEYCODE_ALT_LEFT -> 0xE2
+        KeyEvent.KEYCODE_META_LEFT -> 0xE3
+        KeyEvent.KEYCODE_META_RIGHT -> 0xE7
+        else -> 0
+    }
+
     private fun modsMeta(ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean): Int {
         var meta = 0
         if (ctrl) meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
@@ -254,6 +369,12 @@ class AndroidInputInjector(private val context: Context) {
             lastError = String.format("unsupported scancode 0x%02X", sc)
             return
         }
+        val target = hid
+        if (target != null) {
+            val usage = keycodeToUsage(code)
+            if (usage != 0) target.key(usage, down, hidMods(ctrl, shift, alt, win))
+            return
+        }
         injectKey(code, sc, down, modsMeta(ctrl, shift, alt, win))
     }
 
@@ -261,6 +382,15 @@ class AndroidInputInjector(private val context: Context) {
         if (state() != State.READY) return
         val code = scancodeToKeyCode(sc, ext)
         if (code == KeyEvent.KEYCODE_UNKNOWN) return
+        val target = hid
+        if (target != null) {
+            val usage = keycodeToUsage(code)
+            if (usage != 0) {
+                target.key(usage, true, 0)
+                target.key(usage, false, 0)
+            }
+            return
+        }
         injectKey(code, sc, true, 0)
         injectKey(code, sc, false, 0)
     }
@@ -274,6 +404,16 @@ class AndroidInputInjector(private val context: Context) {
         }
         val mapped = charToKey(char)
         if (mapped != null) {
+            val target = hid
+            if (target != null) {
+                val usage = keycodeToUsage(mapped.first)
+                if (usage != 0) {
+                    val shift = if (mapped.second) 0x02 else 0
+                    target.key(usage, true, shift)
+                    target.key(usage, false, shift)
+                }
+                return
+            }
             val meta = if (mapped.second) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
             injectKey(mapped.first, 0, true, meta)
             injectKey(mapped.first, 0, false, meta)
@@ -300,6 +440,11 @@ class AndroidInputInjector(private val context: Context) {
 
     fun onMouse(dx: Int, dy: Int) {
         if (state() != State.READY) return
+        val target = hid
+        if (target != null) {
+            target.mouse(dx * SENSITIVITY, dy * SENSITIVITY, hidButtons, 0, 0)
+            return
+        }
         cursorX = (cursorX + dx * SENSITIVITY).coerceIn(0f, screenW - 1f)
         cursorY = (cursorY + dy * SENSITIVITY).coerceIn(0f, screenH - 1f)
         val action = if (buttons != 0) MotionEvent.ACTION_MOVE else MotionEvent.ACTION_HOVER_MOVE
@@ -310,6 +455,13 @@ class AndroidInputInjector(private val context: Context) {
     fun onButton(btn: String, down: Boolean) {
         if (state() != State.READY) return
         val bit = if (btn == "right") MotionEvent.BUTTON_SECONDARY else MotionEvent.BUTTON_PRIMARY
+        val target = hid
+        if (target != null) {
+            val hidBit = if (btn == "right") 0x02 else 0x01
+            hidButtons = if (down) hidButtons or hidBit else hidButtons and hidBit.inv()
+            target.mouse(0, 0, hidButtons, 0, 0)
+            return
+        }
         if (down) {
             val firstButton = buttons == 0
             if (firstButton) pointerDownTime = SystemClock.uptimeMillis()
@@ -348,10 +500,24 @@ class AndroidInputInjector(private val context: Context) {
 
     fun onScroll(dx: Int, dy: Int) {
         if (state() != State.READY) return
+        val target = hid
+        if (target != null) {
+            // HID ホイールは正が「上」
+            target.mouse(0, 0, hidButtons, -dy, dx)
+            return
+        }
         inject(motionEvent(
             MotionEvent.ACTION_SCROLL, cursorX, cursorY, buttons,
             vScroll = -dy.toFloat(), hScroll = dx.toFloat(),
         ))
+    }
+
+    /** Android 操作モードを OFF にするときに押しっぱなしを残さない */
+    fun releaseAll() {
+        hid?.releaseAll()
+        hidButtons = 0
+        buttons = 0
+        pointerDownTime = 0L
     }
 
     private fun scancodeToKeyCode(sc: Int, ext: Boolean): Int = when (sc) {

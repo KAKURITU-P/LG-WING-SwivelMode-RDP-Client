@@ -34,6 +34,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         super.onCreate(savedInstanceState)
         android.util.Log.d("WingPad", "PadActivity onCreate displayId=${DisplayCompat.displayId(this)}")
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        DisplayCompat.keepFocusOnMainDisplay(this)
         enterImmersive()
         hapticsEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getBoolean(KEY_HAPTICS, true)

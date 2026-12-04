@@ -34,6 +34,10 @@ android {
         jvmTarget = "17"
     }
 
+    buildFeatures {
+        aidl = true
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
