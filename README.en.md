@@ -2,7 +2,7 @@
 
 An RDP client for the LG Wing in swivel mode. It shows your Windows PC on the main display and a keyboard and touchpad on the secondary display.
 
-Latest release: [V1.3.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.3.0)
+Latest release: [V1.3.1](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.3.0)
 
 Display language and keyboard layout (JIS / US) can be changed in **Settings** in the Display app. By default they follow the device setting: Japanese devices get Japanese + JIS, all others get English + US.
 
@@ -78,9 +78,9 @@ See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving t
 Use [Shizuku](https://shizuku.rikka.app/) to control the Android device itself from the WingPad keyboard and touchpad. This is an experimental feature separate from RDP.
 
 - Install and start Shizuku beforehand.
-- In Display, tap **Android control (experimental)** to turn it on. It turns itself off after 5 seconds, and each event from the WingPad extends the timer.
-- While it is on, keys, pointer movement, left/right clicks and scrolling from the official WingRDP Input are injected into the device's main display.
-- While it is on, an arrow pointer shows where injected events will land on the main display. Overlay permission is granted automatically through Shizuku when possible; otherwise the "Display over other apps" settings screen opens.
+- In Display, tap **Android control (experimental)** to turn it on. It stays on until you tap it again (it also turns off when the RDP session or the Input app disconnects).
+- While it is on, the official WingRDP Input looks to the device like a **physical USB mouse and keyboard**. Android draws its own pointer, and tapping a text field does not bring up the soft keyboard (Gboard and similar).
+- On devices where the virtual devices cannot be created, it falls back to the previous method, which shows an arrow pointer and needs the overlay permission (granted through Shizuku when possible; otherwise the "Display over other apps" settings screen opens).
 - Only the official WingRDP Input can inject. Display receives input through a signature-protected Binder service, so a custom Input connected over TCP can control RDP only, not Android.
 - Some keys or coordinates may not be injectable depending on the device and OS version. Treat it as experimental.
 

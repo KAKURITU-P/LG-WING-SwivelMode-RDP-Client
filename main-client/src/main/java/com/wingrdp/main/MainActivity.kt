@@ -953,7 +953,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         androidInputButton.text = getString(
             if (armed) R.string.android_input_on else R.string.android_input_off
         )
-        if (armed && !androidInjector.usesSystemPointer()) {
+        if (armed && androidInjector.usesOverlayCursor()) {
             androidCursorOverlay.show(
                 androidInjector.cursorPositionX(),
                 androidInjector.cursorPositionY(),
@@ -976,7 +976,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         androidCursorOverlay.requestPermissionAsync { granted ->
             cursorOverlayRequested = false
             if (granted) {
-                if (androidInputArmed && !androidInjector.usesSystemPointer()) {
+                if (androidInputArmed && androidInjector.usesOverlayCursor()) {
                     androidCursorOverlay.show(
                         androidInjector.cursorPositionX(),
                         androidInjector.cursorPositionY(),

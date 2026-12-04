@@ -66,6 +66,9 @@ class AndroidInputInjector(private val context: Context) {
     private var hidBinding = false
     private var hidUnavailable = false
     private var hidButtons = 0
+    // ホイール 1 目盛りの端数を足し込む（未満分は次回へ繰り越す）
+    private var hidScrollX = 0f
+    private var hidScrollY = 0f
 
     private var screenW = 1080f
     private var screenH = 2340f
@@ -141,8 +144,11 @@ class AndroidInputInjector(private val context: Context) {
         hid = null
     }
 
-    /** OS 自身がポインターを描く（HID 経路）か。画面上の矢印はこの場合不要 */
-    fun usesSystemPointer(): Boolean = hid != null
+    /**
+     * 画面上の矢印が必要か。HID 経路では OS 自身がポインターを描くので不要。
+     * HID の準備中（まだ未接続）の間も出さない。すると接続後にポインターが二重に見えるため。
+     */
+    fun usesOverlayCursor(): Boolean = hid == null && hidUnavailable
 
     fun state(): State {
         val granted = try {
@@ -502,8 +508,14 @@ class AndroidInputInjector(private val context: Context) {
         if (state() != State.READY) return
         val target = hid
         if (target != null) {
-            // HID ホイールは正が「上」
-            target.mouse(0, 0, hidButtons, -dy, dx)
+            // HID ホイールは正が「上」。1 目盛りは大きいので割って減らす
+            hidScrollY -= dy.toFloat() / HID_SCROLL_DIVISOR
+            hidScrollX += dx.toFloat() / HID_SCROLL_DIVISOR
+            val wheel = hidScrollY.toInt()
+            val pan = hidScrollX.toInt()
+            hidScrollY -= wheel
+            hidScrollX -= pan
+            if (wheel != 0 || pan != 0) target.mouse(0, 0, hidButtons, wheel, pan)
             return
         }
         inject(motionEvent(
@@ -516,6 +528,8 @@ class AndroidInputInjector(private val context: Context) {
     fun releaseAll() {
         hid?.releaseAll()
         hidButtons = 0
+        hidScrollX = 0f
+        hidScrollY = 0f
         buttons = 0
         pointerDownTime = 0L
     }
@@ -650,6 +664,8 @@ class AndroidInputInjector(private val context: Context) {
 
     companion object {
         private const val SENSITIVITY = 2
+        /** パッドのスクロール量 この値で HID ホイール 1 目盛り */
+        private const val HID_SCROLL_DIVISOR = 6f
         private const val TAG = "WingRDP"
     }
 }
