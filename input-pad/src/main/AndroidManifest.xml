@@ -4,6 +4,17 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <queries>
+        <package android:name="com.wingrdp.main" />
+        <intent>
+            <action android:name="com.wingrdp.main.PAD_INPUT" />
+        </intent>
+    </queries>
+
+    <!-- Granted only because this APK is signed with the same key as the
+         Display app that declares it. -->
+    <uses-permission android:name="com.wingrdp.main.permission.PAD_INPUT" />
+
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"

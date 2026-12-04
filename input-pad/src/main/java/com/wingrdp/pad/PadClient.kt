@@ -1,21 +1,31 @@
 package com.wingrdp.pad
 
-import java.io.BufferedReader
-import java.io.BufferedWriter
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import java.net.InetSocketAddress
-import java.net.Socket
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.RemoteException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * Client for the Display input server. UI-thread calls only enqueue events;
- * all socket I/O runs on worker threads. Server-initiated `config` events are
- * delivered through [onConfig].
+ * Client for the Display input service.
+ *
+ * The official build talks to the Display app over a signature-protected bound
+ * service (Messenger), because cross-app abstract LocalSockets are blocked by
+ * SELinux MCS on modern Android. UI-thread calls only enqueue events; Binder
+ * I/O runs on a worker thread. Server-initiated `config` messages are delivered
+ * through [onConfig].
  */
 class PadClient(
+    context: Context,
     initialDisplayTouchEnabled: Boolean = true,
     private val onState: (ConnectionState) -> Unit,
     private val onConfig: (String) -> Unit = {},
@@ -23,8 +33,12 @@ class PadClient(
 
     enum class ConnectionState { CONNECTING, CONNECTED, RETRYING }
 
+    private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val outQueue = LinkedBlockingQueue<String>()
-    private var socket: Socket? = null
+
+    @Volatile
+    private var service: Messenger? = null
 
     @Volatile
     private var connected = false
@@ -33,17 +47,80 @@ class PadClient(
     private var stopped = false
 
     @Volatile
+    private var bound = false
+
+    @Volatile
     private var displayTouchEnabled = initialDisplayTouchEnabled
+
+    private val replyHandler = Handler(Looper.getMainLooper()) { msg ->
+        if (msg.what == MSG_CONFIG) {
+            val json = msg.data?.getString(KEY_JSON)
+            if (!json.isNullOrBlank()) onConfig(json)
+            true
+        } else {
+            false
+        }
+    }
+    private val replyMessenger = Messenger(replyHandler)
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            if (stopped || binder == null) return
+            val messenger = Messenger(binder)
+            service = messenger
+            bound = true
+            val register = Message.obtain(null, MSG_REGISTER).apply {
+                replyTo = replyMessenger
+            }
+            try {
+                messenger.send(register)
+                messenger.send(message(EventJson.hello(displayTouchEnabled)))
+            } catch (e: RemoteException) {
+                service = null
+                connected = false
+                onState(ConnectionState.RETRYING)
+                scheduleBind(REBIND_DELAY_MS)
+                return
+            }
+            connected = true
+            onState(ConnectionState.CONNECTED)
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            // The binding stays registered, so Android reconnects on its own
+            // and calls onServiceConnected again once the process is back.
+            service = null
+            connected = false
+            if (!stopped) onState(ConnectionState.RETRYING)
+        }
+    }
 
     fun start() {
         stopped = false
-        thread(name = "pad-client") { connectLoop() }
+        thread(name = "pad-client-writer") { writerLoop() }
+        mainHandler.post { bindIfNeeded() }
     }
 
     fun stop() {
         stopped = true
+        connected = false
         outQueue.offer("") // wake the writer loop
-        closeQuietly()
+        mainHandler.removeCallbacks(bindRunnable)
+        if (bound) {
+            try {
+                val unregister = Message.obtain(null, MSG_UNREGISTER).apply {
+                    replyTo = replyMessenger
+                }
+                service?.send(unregister)
+            } catch (_: RemoteException) {
+            }
+            try {
+                appContext.unbindService(connection)
+            } catch (_: Exception) {
+            }
+            bound = false
+        }
+        service = null
     }
 
     /** Non-blocking call from the UI thread. Events are dropped while disconnected. */
@@ -57,77 +134,65 @@ class PadClient(
         send(EventJson.displayTouch(enabled))
     }
 
-    private fun connectLoop() {
+    private fun bindIfNeeded() {
+        if (stopped || bound) return
+        onState(ConnectionState.CONNECTING)
+        val intent = Intent().apply {
+            component = ComponentName(DISPLAY_PACKAGE, DISPLAY_SERVICE)
+        }
+        val ok = try {
+            appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "bindService failed: ${e.javaClass.simpleName}: ${e.message}")
+            false
+        }
+        if (ok) {
+            bound = true
+        } else {
+            onState(ConnectionState.RETRYING)
+            scheduleBind(REBIND_DELAY_MS)
+        }
+    }
+
+    private fun scheduleBind(delayMs: Long) {
+        if (stopped) return
+        mainHandler.removeCallbacks(bindRunnable)
+        mainHandler.postDelayed(bindRunnable, delayMs)
+    }
+
+    private val bindRunnable = Runnable { bindIfNeeded() }
+
+    private fun writerLoop() {
         while (!stopped) {
+            val line = outQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
+            if (line.isEmpty()) continue
+            if (!connected) continue
+            val target = service ?: continue
             try {
-                onState(ConnectionState.CONNECTING)
-                val s = Socket()
-                s.connect(InetSocketAddress("127.0.0.1", PORT), 3000)
-                socket = s
-                val writer = BufferedWriter(
-                    OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8)
-                )
-                val reader = BufferedReader(
-                    InputStreamReader(s.getInputStream(), Charsets.UTF_8)
-                )
-                writer.write(EventJson.hello(displayTouchEnabled))
-                writer.newLine()
-                writer.flush()
-                connected = true
-                onState(ConnectionState.CONNECTED)
-
-                // Display pushes settings (language / keyboard layout) on this socket.
-                thread(name = "pad-client-reader") {
-                    try {
-                        while (!stopped) {
-                            val line = reader.readLine() ?: break
-                            if (line.isNotBlank()) onConfig(line.trim())
-                        }
-                    } catch (e: Exception) {
-                        if (!stopped) {
-                            android.util.Log.e(
-                                TAG,
-                                "read error: ${e.javaClass.simpleName}: ${e.message}",
-                            )
-                        }
-                    }
-                }
-
-                while (!stopped) {
-                    val line = outQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
-                    if (line.isEmpty()) continue
-                    writer.write(line)
-                    writer.newLine()
-                    writer.flush()
-                }
-                break // stopped
+                target.send(message(line))
             } catch (e: Exception) {
-                if (stopped) break
-                android.util.Log.e(TAG, "connection ended: ${e.javaClass.simpleName}: ${e.message}")
-                connected = false
-                outQueue.clear()
-                onState(ConnectionState.RETRYING)
-                try {
-                    Thread.sleep(2000)
-                } catch (_: InterruptedException) {
-                    break
-                }
-            } finally {
-                connected = false
-                closeQuietly()
+                android.util.Log.e(
+                    TAG,
+                    "send failed: ${e.javaClass.simpleName}: ${e.message}",
+                )
             }
         }
     }
 
-    private fun closeQuietly() {
-        try {
-            socket?.close()
-        } catch (_: Exception) {
+    private fun message(json: String): Message =
+        Message.obtain(null, MSG_EVENT).apply {
+            data = Bundle().apply { putString(KEY_JSON, json) }
         }
-    }
 
     companion object {
-        const val PORT = 3390
+        private const val DISPLAY_PACKAGE = "com.wingrdp.main"
+        private const val DISPLAY_SERVICE = "com.wingrdp.main.PadInputService"
+        private const val REBIND_DELAY_MS = 2000L
+        private const val MSG_REGISTER = 1
+        private const val MSG_UNREGISTER = 2
+        private const val MSG_EVENT = 3
+        private const val MSG_CONFIG = 4
+        private const val KEY_JSON = "json"
         private const val TAG = "WingPad"
     }
 }

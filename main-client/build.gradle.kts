@@ -22,8 +22,8 @@ android {
         applicationId = "com.wingrdp.main"
         minSdk = 28
         targetSdk = 34
-        versionCode = 20
-        versionName = "1.2.10"
+        versionCode = 21
+        versionName = "1.3.0"
     }
 
     compileOptions {
@@ -101,4 +101,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("androidx.security:security-crypto:1.1.0")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:5.1")
 }

@@ -1,0 +1,441 @@
+package com.wingrdp.main
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.IBinder
+import android.os.SystemClock
+import android.util.DisplayMetrics
+import android.view.Display
+import android.view.InputDevice
+import android.view.InputEvent
+import android.view.KeyEvent
+import android.view.MotionEvent
+import org.lsposed.hiddenapibypass.HiddenApiBypass
+import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.SystemServiceHelper
+import java.lang.reflect.Constructor
+import java.lang.reflect.Method
+
+/**
+ * Experimental Android-side input injection through Shizuku.
+ *
+ * Only called by MainActivity after the user explicitly armed Android input.
+ * Shizuku runs the binder call as shell, so INJECT_EVENTS is available without
+ * root. IInputManager is a non-SDK interface, hence the reflection plus
+ * HiddenApiBypass. Device support is experimental.
+ */
+class AndroidInputInjector(private val context: Context) {
+
+    enum class State { NOT_INSTALLED, PERMISSION_NEEDED, READY, ERROR }
+
+    var lastError: String? = null
+        private set
+
+    var onStateChanged: ((State) -> Unit)? = null
+
+    private val permissionListener = Shizuku.OnRequestPermissionResultListener { _, result ->
+        if (result == PackageManager.PERMISSION_GRANTED) {
+            lastError = null
+            runCatching { prepare() }.onFailure { lastError = it.message }
+        }
+        onStateChanged?.invoke(state())
+    }
+
+    private var controller: Any? = null
+    private var injectMethod: Method? = null
+
+    private var screenW = 1080f
+    private var screenH = 2340f
+    private var cursorX = 0f
+    private var cursorY = 0f
+    private var pointerDownTime = 0L
+    private var buttons = 0
+
+    private val keyWithDisplay: Constructor<*>? by lazy {
+        runCatching {
+            KeyEvent::class.java.constructors.firstOrNull {
+                it.parameterTypes.size == 11 &&
+                    it.parameterTypes[10] == Int::class.javaPrimitiveType
+            }
+        }.getOrNull()
+    }
+
+    private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+        controller = null
+        injectMethod = null
+    }
+
+    private val binderDeadListener = Shizuku.OnBinderDeadListener {
+        controller = null
+        injectMethod = null
+    }
+
+    init {
+        runCatching { Shizuku.addRequestPermissionResultListener(permissionListener) }
+        runCatching { Shizuku.addBinderReceivedListener(binderReceivedListener) }
+        runCatching { Shizuku.addBinderDeadListener(binderDeadListener) }
+    }
+
+    fun destroy() {
+        runCatching { Shizuku.removeRequestPermissionResultListener(permissionListener) }
+        runCatching { Shizuku.removeBinderReceivedListener(binderReceivedListener) }
+        runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
+    }
+
+    fun state(): State {
+        val granted = try {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (e: Throwable) {
+            lastError = e.message ?: "Shizuku is not available"
+            return State.NOT_INSTALLED
+        }
+        if (!granted) {
+            lastError = null
+            return State.PERMISSION_NEEDED
+        }
+        if (controller == null) {
+            val result = runCatching { prepare() }
+            if (result.isFailure) {
+                lastError = result.exceptionOrNull()?.message ?: "prepare failed"
+                return State.ERROR
+            }
+        }
+        lastError = null
+        return State.READY
+    }
+
+    fun requestPermission() {
+        try {
+            Shizuku.requestPermission(0)
+        } catch (e: Throwable) {
+            lastError = e.message ?: "permission request failed"
+            onStateChanged?.invoke(state())
+        }
+    }
+
+    private fun prepare() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            HiddenApiBypass.addHiddenApiExemptions("L")
+        }
+        val binder: IBinder = SystemServiceHelper.getSystemService("input")
+            ?: error("input service binder is unavailable")
+        val wrapped = ShizukuBinderWrapper(binder)
+        val stubClass = Class.forName("android.hardware.input.IInputManager\$Stub")
+        val asInterface = stubClass.getMethod("asInterface", IBinder::class.java)
+        controller = asInterface.invoke(null, wrapped)
+            ?: error("IInputManager is unavailable")
+        val managerClass = Class.forName("android.hardware.input.IInputManager")
+        injectMethod = managerClass.getDeclaredMethod(
+            "injectInputEvent",
+            InputEvent::class.java,
+            Int::class.javaPrimitiveType,
+        ).apply { isAccessible = true }
+        resetCursor()
+    }
+
+    fun resetCursor() {
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val display: Display = displayManager.getDisplay(Display.DEFAULT_DISPLAY)
+            ?: displayManager.displays.firstOrNull()
+            ?: return
+        val metrics = DisplayMetrics()
+        display.getRealMetrics(metrics)
+        screenW = metrics.widthPixels.toFloat().coerceAtLeast(1f)
+        screenH = metrics.heightPixels.toFloat().coerceAtLeast(1f)
+        cursorX = screenW / 2f
+        cursorY = screenH / 2f
+        pointerDownTime = 0L
+        buttons = 0
+    }
+
+    private fun inject(event: InputEvent) {
+        if (controller == null) prepare()
+        val target = controller ?: error("input injection is not ready")
+        val method = injectMethod ?: error("input injection is not ready")
+        val ok = method.invoke(target, event, 0) as? Boolean ?: false
+        if (!ok) {
+            android.util.Log.w(
+                TAG,
+                "injectInputEvent rejected ${event.javaClass.simpleName}",
+            )
+        }
+    }
+
+    private fun motionEvent(
+        action: Int,
+        x: Float,
+        y: Float,
+        buttonState: Int,
+        metaState: Int = 0,
+        vScroll: Float = 0f,
+        hScroll: Float = 0f,
+    ): MotionEvent {
+        val now = SystemClock.uptimeMillis()
+        val downTime = if (pointerDownTime > 0L) pointerDownTime else now
+        val properties = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_MOUSE
+        }
+        val coords = MotionEvent.PointerCoords().apply {
+            this.x = x
+            this.y = y
+            pressure = 1f
+            size = 1f
+            if (vScroll != 0f) setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll)
+            if (hScroll != 0f) setAxisValue(MotionEvent.AXIS_HSCROLL, hScroll)
+        }
+        return MotionEvent.obtain(
+            downTime, now, action, 1,
+            arrayOf(properties), arrayOf(coords),
+            metaState, buttonState, 1f, 1f,
+            0, 0, InputDevice.SOURCE_MOUSE, Display.DEFAULT_DISPLAY,
+        )
+    }
+
+    private fun keyEvent(keyCode: Int, scancode: Int, down: Boolean, metaState: Int): KeyEvent {
+        val now = SystemClock.uptimeMillis()
+        val action = if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+        return (keyWithDisplay?.newInstance(
+            now, now, action, keyCode, 0, metaState,
+            0, scancode, 0, InputDevice.SOURCE_KEYBOARD, Display.DEFAULT_DISPLAY,
+        ) as? KeyEvent) ?: KeyEvent(now, now, action, keyCode, 0, metaState)
+    }
+
+    private fun modsMeta(ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean): Int {
+        var meta = 0
+        if (ctrl) meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        if (shift) meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        if (alt) meta = meta or KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
+        if (win) meta = meta or KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON
+        return meta
+    }
+
+    private fun injectKey(code: Int, scancode: Int, down: Boolean, meta: Int) {
+        inject(keyEvent(code, scancode, down, meta))
+    }
+
+    fun onKey(
+        sc: Int, down: Boolean, ext: Boolean,
+        ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean,
+    ) {
+        if (state() != State.READY) return
+        val code = scancodeToKeyCode(sc, ext)
+        if (code == KeyEvent.KEYCODE_UNKNOWN) {
+            lastError = String.format("unsupported scancode 0x%02X", sc)
+            return
+        }
+        injectKey(code, sc, down, modsMeta(ctrl, shift, alt, win))
+    }
+
+    fun onTapMod(sc: Int, ext: Boolean) {
+        if (state() != State.READY) return
+        val code = scancodeToKeyCode(sc, ext)
+        if (code == KeyEvent.KEYCODE_UNKNOWN) return
+        injectKey(code, sc, true, 0)
+        injectKey(code, sc, false, 0)
+    }
+
+    fun onUnicode(codePoint: Int) {
+        if (state() != State.READY) return
+        val char = try {
+            String(Character.toChars(codePoint)).first()
+        } catch (_: Exception) {
+            return
+        }
+        val mapped = charToKey(char)
+        if (mapped != null) {
+            val meta = if (mapped.second) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+            injectKey(mapped.first, 0, true, meta)
+            injectKey(mapped.first, 0, false, meta)
+            return
+        }
+        // Best effort for non-ASCII: KeyEvent#setCharacters is a non-SDK API.
+        val result = runCatching {
+            val setCharacters = KeyEvent::class.java.getDeclaredMethod(
+                "setCharacters", CharSequence::class.java,
+            )
+            setCharacters.isAccessible = true
+            val chars = String(Character.toChars(codePoint))
+            val down = keyEvent(KeyEvent.KEYCODE_UNKNOWN, 0, true, 0)
+            val up = keyEvent(KeyEvent.KEYCODE_UNKNOWN, 0, false, 0)
+            setCharacters.invoke(down, chars)
+            setCharacters.invoke(up, chars)
+            inject(down)
+            inject(up)
+        }
+        if (result.isFailure) {
+            lastError = "unicode U+%04X is not supported".format(codePoint)
+        }
+    }
+
+    fun onMouse(dx: Int, dy: Int) {
+        if (state() != State.READY) return
+        cursorX = (cursorX + dx * SENSITIVITY).coerceIn(0f, screenW - 1f)
+        cursorY = (cursorY + dy * SENSITIVITY).coerceIn(0f, screenH - 1f)
+        val action = if (buttons != 0) MotionEvent.ACTION_MOVE else MotionEvent.ACTION_HOVER_MOVE
+        inject(motionEvent(action, cursorX, cursorY, buttons))
+    }
+
+    fun onButton(btn: String, down: Boolean) {
+        if (state() != State.READY) return
+        val bit = if (btn == "right") MotionEvent.BUTTON_SECONDARY else MotionEvent.BUTTON_PRIMARY
+        if (down) {
+            if (buttons == 0) pointerDownTime = SystemClock.uptimeMillis()
+            buttons = buttons or bit
+            inject(motionEvent(MotionEvent.ACTION_DOWN, cursorX, cursorY, buttons))
+        } else {
+            buttons = buttons and bit.inv()
+            inject(motionEvent(MotionEvent.ACTION_UP, cursorX, cursorY, buttons))
+            if (buttons == 0) pointerDownTime = 0L
+        }
+    }
+
+    fun onTap(btn: String) {
+        onButton(btn, true)
+        onButton(btn, false)
+    }
+
+    fun onScroll(dx: Int, dy: Int) {
+        if (state() != State.READY) return
+        inject(motionEvent(
+            MotionEvent.ACTION_SCROLL, cursorX, cursorY, buttons,
+            vScroll = -dy.toFloat(), hScroll = dx.toFloat(),
+        ))
+    }
+
+    private fun scancodeToKeyCode(sc: Int, ext: Boolean): Int = when (sc) {
+        0x01 -> KeyEvent.KEYCODE_ESCAPE
+        0x02 -> KeyEvent.KEYCODE_1
+        0x03 -> KeyEvent.KEYCODE_2
+        0x04 -> KeyEvent.KEYCODE_3
+        0x05 -> KeyEvent.KEYCODE_4
+        0x06 -> KeyEvent.KEYCODE_5
+        0x07 -> KeyEvent.KEYCODE_6
+        0x08 -> KeyEvent.KEYCODE_7
+        0x09 -> KeyEvent.KEYCODE_8
+        0x0A -> KeyEvent.KEYCODE_9
+        0x0B -> KeyEvent.KEYCODE_0
+        0x0C, 0x73 -> KeyEvent.KEYCODE_MINUS
+        0x0D -> KeyEvent.KEYCODE_EQUALS
+        0x0E -> KeyEvent.KEYCODE_DEL
+        0x0F -> KeyEvent.KEYCODE_TAB
+        0x10 -> KeyEvent.KEYCODE_Q
+        0x11 -> KeyEvent.KEYCODE_W
+        0x12 -> KeyEvent.KEYCODE_E
+        0x13 -> KeyEvent.KEYCODE_R
+        0x14 -> KeyEvent.KEYCODE_T
+        0x15 -> KeyEvent.KEYCODE_Y
+        0x16 -> KeyEvent.KEYCODE_U
+        0x17 -> KeyEvent.KEYCODE_I
+        0x18 -> KeyEvent.KEYCODE_O
+        0x19 -> KeyEvent.KEYCODE_P
+        0x1A -> KeyEvent.KEYCODE_LEFT_BRACKET
+        0x1B -> KeyEvent.KEYCODE_RIGHT_BRACKET
+        0x1C -> KeyEvent.KEYCODE_ENTER
+        0x1D -> KeyEvent.KEYCODE_CTRL_LEFT
+        0x1E -> KeyEvent.KEYCODE_A
+        0x1F -> KeyEvent.KEYCODE_S
+        0x20 -> KeyEvent.KEYCODE_D
+        0x21 -> KeyEvent.KEYCODE_F
+        0x22 -> KeyEvent.KEYCODE_G
+        0x23 -> KeyEvent.KEYCODE_H
+        0x24 -> KeyEvent.KEYCODE_J
+        0x25 -> KeyEvent.KEYCODE_K
+        0x26 -> KeyEvent.KEYCODE_L
+        0x27 -> KeyEvent.KEYCODE_SEMICOLON
+        0x28 -> KeyEvent.KEYCODE_APOSTROPHE
+        0x29 -> KeyEvent.KEYCODE_GRAVE
+        0x2A -> KeyEvent.KEYCODE_SHIFT_LEFT
+        0x2B, 0x7D -> KeyEvent.KEYCODE_BACKSLASH
+        0x2C -> KeyEvent.KEYCODE_Z
+        0x2D -> KeyEvent.KEYCODE_X
+        0x2E -> KeyEvent.KEYCODE_C
+        0x2F -> KeyEvent.KEYCODE_V
+        0x30 -> KeyEvent.KEYCODE_B
+        0x31 -> KeyEvent.KEYCODE_N
+        0x32 -> KeyEvent.KEYCODE_M
+        0x33 -> KeyEvent.KEYCODE_COMMA
+        0x34 -> KeyEvent.KEYCODE_PERIOD
+        0x35 -> KeyEvent.KEYCODE_SLASH
+        0x38 -> KeyEvent.KEYCODE_ALT_LEFT
+        0x39 -> KeyEvent.KEYCODE_SPACE
+        0x3A -> KeyEvent.KEYCODE_CAPS_LOCK
+        0x3B -> KeyEvent.KEYCODE_F1
+        0x3C -> KeyEvent.KEYCODE_F2
+        0x3D -> KeyEvent.KEYCODE_F3
+        0x3E -> KeyEvent.KEYCODE_F4
+        0x3F -> KeyEvent.KEYCODE_F5
+        0x40 -> KeyEvent.KEYCODE_F6
+        0x41 -> KeyEvent.KEYCODE_F7
+        0x42 -> KeyEvent.KEYCODE_F8
+        0x43 -> KeyEvent.KEYCODE_F9
+        0x44 -> KeyEvent.KEYCODE_F10
+        0x47 -> KeyEvent.KEYCODE_MOVE_HOME
+        0x48 -> KeyEvent.KEYCODE_DPAD_UP
+        0x49 -> KeyEvent.KEYCODE_PAGE_UP
+        0x4B -> KeyEvent.KEYCODE_DPAD_LEFT
+        0x4D -> KeyEvent.KEYCODE_DPAD_RIGHT
+        0x4F -> KeyEvent.KEYCODE_MOVE_END
+        0x50 -> KeyEvent.KEYCODE_DPAD_DOWN
+        0x51 -> KeyEvent.KEYCODE_PAGE_DOWN
+        0x52 -> KeyEvent.KEYCODE_INSERT
+        0x53 -> KeyEvent.KEYCODE_FORWARD_DEL
+        0x57 -> KeyEvent.KEYCODE_F11
+        0x58 -> KeyEvent.KEYCODE_F12
+        0x5B -> if (ext) KeyEvent.KEYCODE_META_RIGHT else KeyEvent.KEYCODE_META_LEFT
+        0x5C -> KeyEvent.KEYCODE_META_RIGHT
+        0x5D -> KeyEvent.KEYCODE_MENU
+        else -> KeyEvent.KEYCODE_UNKNOWN
+    }
+
+    /** Pair of Android keycode and whether Shift is needed. */
+    private fun charToKey(char: Char): Pair<Int, Boolean>? = when (char) {
+        ' ' -> KeyEvent.KEYCODE_SPACE to false
+        '!' -> KeyEvent.KEYCODE_1 to true
+        '"' -> KeyEvent.KEYCODE_APOSTROPHE to true
+        '#' -> KeyEvent.KEYCODE_3 to true
+        '$' -> KeyEvent.KEYCODE_4 to true
+        '%' -> KeyEvent.KEYCODE_5 to true
+        '&' -> KeyEvent.KEYCODE_7 to true
+        '\'' -> KeyEvent.KEYCODE_APOSTROPHE to false
+        '(' -> KeyEvent.KEYCODE_9 to true
+        ')' -> KeyEvent.KEYCODE_0 to true
+        '*' -> KeyEvent.KEYCODE_8 to true
+        '+' -> KeyEvent.KEYCODE_EQUALS to true
+        ',' -> KeyEvent.KEYCODE_COMMA to false
+        '-' -> KeyEvent.KEYCODE_MINUS to false
+        '.' -> KeyEvent.KEYCODE_PERIOD to false
+        '/' -> KeyEvent.KEYCODE_SLASH to false
+        ':' -> KeyEvent.KEYCODE_SEMICOLON to true
+        ';' -> KeyEvent.KEYCODE_SEMICOLON to false
+        '<' -> KeyEvent.KEYCODE_COMMA to true
+        '=' -> KeyEvent.KEYCODE_EQUALS to false
+        '>' -> KeyEvent.KEYCODE_PERIOD to true
+        '?' -> KeyEvent.KEYCODE_SLASH to true
+        '@' -> KeyEvent.KEYCODE_2 to true
+        '[' -> KeyEvent.KEYCODE_LEFT_BRACKET to false
+        '\\' -> KeyEvent.KEYCODE_BACKSLASH to false
+        ']' -> KeyEvent.KEYCODE_RIGHT_BRACKET to false
+        '^' -> KeyEvent.KEYCODE_6 to true
+        '_' -> KeyEvent.KEYCODE_MINUS to true
+        '`' -> KeyEvent.KEYCODE_GRAVE to false
+        '{' -> KeyEvent.KEYCODE_LEFT_BRACKET to true
+        '|' -> KeyEvent.KEYCODE_BACKSLASH to true
+        '}' -> KeyEvent.KEYCODE_RIGHT_BRACKET to true
+        '~' -> KeyEvent.KEYCODE_GRAVE to true
+        else -> when (char) {
+            in 'a'..'z' -> char.uppercaseChar().code - 'A'.code + KeyEvent.KEYCODE_A to false
+            in 'A'..'Z' -> char.code - 'A'.code + KeyEvent.KEYCODE_A to true
+            in '0'..'9' -> char.code - '0'.code + KeyEvent.KEYCODE_0 to false
+            else -> null
+        }
+    }
+
+    companion object {
+        private const val SENSITIVITY = 2
+        private const val TAG = "WingRDP"
+    }
+}

@@ -2,7 +2,7 @@
 
 An RDP client for the LG Wing in swivel mode. It shows your Windows PC on the main display and a keyboard and touchpad on the secondary display.
 
-Latest release: [V1.2.10](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.10)
+Latest release: [V1.3.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.3.0)
 
 Display language and keyboard layout (JIS / US) can be changed in **Settings** in the Display app. By default they follow the device setting: Japanese devices get Japanese + JIS, all others get English + US.
 
@@ -72,6 +72,16 @@ See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving t
 - **Display touch ON/OFF**: Enable or disable tapping the main display to click the remote PC. This does not affect the Input touchpad.
 - **Haptics ON/OFF**: Toggle keyboard and touchpad vibration.
 - **Disconnect**: End the RDP session.
+
+## Android control mode (experimental)
+
+Use [Shizuku](https://shizuku.rikka.app/) to control the Android device itself from the WingPad keyboard and touchpad. This is an experimental feature separate from RDP.
+
+- Install and start Shizuku beforehand.
+- In Display, tap **Android control (experimental)** to turn it on. It turns itself off after 5 seconds, and each event from the WingPad extends the timer.
+- While it is on, keys, pointer movement, left/right clicks and scrolling from the official WingRDP Input are injected into the device's main display.
+- Only the official WingRDP Input can inject. Display receives input through a signature-protected Binder service, so a custom Input connected over TCP can control RDP only, not Android.
+- Some keys or coordinates may not be injectable depending on the device and OS version. Treat it as experimental.
 
 ## Check for updates
 

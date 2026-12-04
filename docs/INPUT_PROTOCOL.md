@@ -11,11 +11,11 @@ Japanese version: [INPUT_PROTOCOL.ja.md](INPUT_PROTOCOL.ja.md)
 3. Launch your custom input app separately. It does not need to use WingRDP Input's package name or be launched by Display.
 4. Connect to `127.0.0.1:3390` from the same Android device and send newline-delimited JSON events.
 
-The server listens only on the IPv4 loopback interface. It accepts one client at a time. If WingRDP Input is already connected, close it before connecting a custom client. The protocol has no authentication or event acknowledgements; keep the connection local to the device.
+The server listens only on the IPv4 loopback interface. Custom clients can connect even while the official WingRDP Input is running, because the official app uses a separate signature-protected Binder channel. The protocol has no authentication or event acknowledgements; keep the connection local to the device. Events from TCP clients can control the RDP session only; they cannot inject into Android through Shizuku.
 
 ## Framing and startup
 
-- Transport: TCP over Android loopback, `127.0.0.1:3390`.
+- Transport: TCP over Android loopback, `127.0.0.1:3390` (RDP control only).
 - Encoding: UTF-8 JSON, one complete object per line (`\n`).
 - Send a `hello` event first. The current server recognizes `displayTouch`; other hello fields are informational.
 - The server sends one `config` event right after connect. There are no other protocol responses. A successful TCP connection means only that the socket connected, not that an RDP session is ready.

@@ -103,4 +103,14 @@
     <string name="backup_imported">Imported %1$d connection preset(s).</string>
     <string name="backup_password_hint">This backup contains no passwords. Re-enter them in the connection form after import.</string>
     <string name="backup_error">Backup error: %1$s</string>
+    <string name="android_input_heading">Android input (experimental)</string>
+    <string name="android_input_off">Android input: OFF</string>
+    <string name="android_input_on">Android input: ON</string>
+    <string name="android_input_shizuku_missing">Shizuku is not installed or not running</string>
+    <string name="android_input_permission">Grant Shizuku permission</string>
+    <string name="android_input_error">Shizuku error: %1$s</string>
+    <string name="android_input_hint">Experimental: control this Android device from WingPad. Only the official WingPad can send input. Turns off after 5 seconds of inactivity.</string>
+    <string name="log_android_input_armed">Android input ON (Shizuku, experimental)</string>
+    <string name="log_android_input_disarmed">Android input OFF</string>
+    <string name="log_android_input_trusted">Official WingPad connected (trusted)</string>
 </resources>

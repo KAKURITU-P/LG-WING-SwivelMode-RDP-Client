@@ -17,8 +17,8 @@ android {
         applicationId = "com.wingrdp.pad"
         minSdk = 28
         targetSdk = 34
-        versionCode = 20
-        versionName = "1.2.10"
+        versionCode = 21
+        versionName = "1.3.0"
     }
 
     compileOptions {

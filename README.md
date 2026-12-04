@@ -6,7 +6,7 @@
 
 LG Wing のスイベルモードで、上画面に Windows PC、下画面にキーボードとタッチパッドを表示する RDP クライアントです。
 
-最新版: [V1.2.10](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.10)
+最新版: [V1.3.0](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.3.0)
 
 表示言語とキーボード配列（JIS / US）は Display の「詳細設定」で変更できます。初期値は端末設定に従い、日本語設定では日本語＋JIS、それ以外では英語＋US になります。
 
@@ -76,6 +76,16 @@ Display の「詳細設定」にある **「バックアップを書き出す」
 - **Dispタッチ ON/OFF**: 上画面をタップしてリモートPCをクリックする操作の有効/無効を切り替えます。Input側のタッチパッド操作には影響しません。
 - **振動 ON/OFF**: キーボードやタッチパッドの触覚フィードバックを切り替えます。
 - **切断**: RDP接続を終了します。
+
+## Android 操作モード（実験的）
+
+[Shizuku](https://shizuku.rikka.app/) を使って、WingPad のキーボード・トラックパッドから Android 端末自体を操作できます。RDP とは独立した実験的機能です。
+
+- 事前に Shizuku をインストールして起動しておきます。
+- Display の **「Android操作（実験的）」** を押して ON にします。ON は 5 秒で自動的に OFF に戻り、WingPad から入力があるたびに延長されます。
+- ON の間、正規の WingRDP Input からのキー・マウス移動・左右クリック・スクロールが端末へ注入されます。注入先は端末のメインディスプレイです。
+- 正規の WingRDP Input だけが注入できます。Display と同一署名のアプリだけが接続できる署名権限付き Binder サービスで受け取るため、TCP で接続する自作 Input からは Android を操作できません（RDP の操作のみ）。
+- 端末や OS のバージョンによっては、注入できないキーや座標があります。実験的機能としてお試しください。
 
 ## 更新する
 

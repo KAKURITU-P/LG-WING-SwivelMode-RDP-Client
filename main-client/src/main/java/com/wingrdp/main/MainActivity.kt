@@ -12,6 +12,7 @@ import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.Display
@@ -54,6 +55,10 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var cursorOverlay: CursorOverlayView
     private lateinit var rdpFrame: android.widget.FrameLayout
     private lateinit var swivelGuideOverlay: View
+    private lateinit var androidInputButton: Button
+    private val androidInjector by lazy { AndroidInputInjector(this) }
+    private val androidArmHandler = Handler(Looper.getMainLooper())
+    private var androidArmedUntil = 0L
     private val displayManager by lazy {
         getSystemService(DISPLAY_SERVICE) as DisplayManager
     }
@@ -110,8 +115,31 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
         buildUi()
 
-        server = InputServer(listener = this) { AppSettings.configJson(this) }
+        server = InputServer(
+            listener = this,
+            configProvider = { AppSettings.configJson(this) },
+        )
         server.start()
+        PadInputBridge.sink = object : PadInputBridge.Sink {
+            override fun onPadConnected() {
+                runOnUiThread {
+                    padClientConnected = true
+                    appendLog(getString(R.string.log_pad_connected))
+                    appendLog(getString(R.string.log_android_input_trusted))
+                }
+            }
+
+            override fun onPadDisconnected() {
+                runOnUiThread {
+                    padClientConnected = false
+                    appendLog(getString(R.string.log_pad_disconnected))
+                    disarmAndroidInput()
+                }
+            }
+
+            override fun onPadEvent(json: String) = onEvent(json, true)
+        }
+        androidInjector.onStateChanged = { runOnUiThread { refreshAndroidInputButton() } }
         loadProfiles()
 
         tryLoadConnectionConfig()
@@ -145,6 +173,9 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
     override fun onDestroy() {
+        androidArmHandler.removeCallbacksAndMessages(null)
+        PadInputBridge.sink = null
+        androidInjector.destroy()
         session?.disconnect()
         if (::server.isInitialized)
             server.stop()
@@ -363,6 +394,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 REQ_SETTINGS,
             )
         }, alt = true)
+        androidInputButton = actionButton(
+            getString(R.string.android_input_off),
+            { onAndroidInputButtonClicked() },
+            alt = true,
+        )
 
         val profileSelector = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -408,6 +444,19 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             addView(deleteProfileButton)
             addView(padButton)
             addView(settingsButton)
+            addView(TextView(this@MainActivity).apply {
+                text = getString(R.string.android_input_heading)
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.label))
+                setPadding(0, dp(12), 0, 0)
+            })
+            addView(androidInputButton)
+            addView(TextView(this@MainActivity).apply {
+                text = getString(R.string.android_input_hint)
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
+                setPadding(0, dp(4), 0, dp(8))
+            })
         }
 
         formScroll = ScrollView(this).apply { addView(formPanel) }
@@ -859,6 +908,91 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     }
 
 
+    // ---- Experimental Android input (Shizuku) ----
+
+    private fun isAndroidInputEvent(type: String): Boolean = when (type) {
+        "key", "unicode", "mouse", "tap", "btn", "tapmod", "scroll" -> true
+        else -> false
+    }
+
+    private fun onAndroidInputButtonClicked() {
+        when (androidInjector.state()) {
+            AndroidInputInjector.State.READY -> {
+                if (androidArmedUntil > 0L) {
+                    disarmAndroidInput()
+                } else {
+                    androidInjector.resetCursor()
+                    androidArmedUntil = SystemClock.uptimeMillis() + ANDROID_ARM_MS
+                    appendLog(getString(R.string.log_android_input_armed))
+                    refreshAndroidInputButton()
+                    scheduleAndroidArmRefresh()
+                }
+            }
+            AndroidInputInjector.State.PERMISSION_NEEDED -> androidInjector.requestPermission()
+            AndroidInputInjector.State.NOT_INSTALLED -> AlertDialog.Builder(this)
+                .setMessage(R.string.android_input_shizuku_missing)
+                .setPositiveButton(R.string.ok, null)
+                .show()
+            AndroidInputInjector.State.ERROR -> AlertDialog.Builder(this)
+                .setMessage(getString(R.string.android_input_error, androidInjector.lastError ?: ""))
+                .setPositiveButton(R.string.ok, null)
+                .show()
+        }
+    }
+
+    private fun refreshAndroidInputButton() {
+        if (!::androidInputButton.isInitialized) return
+        val armed = androidArmedUntil > SystemClock.uptimeMillis()
+        androidInputButton.text = getString(
+            if (armed) R.string.android_input_on else R.string.android_input_off
+        )
+    }
+
+    private fun scheduleAndroidArmRefresh() {
+        androidArmHandler.removeCallbacksAndMessages(null)
+        androidArmHandler.postDelayed(object : Runnable {
+            override fun run() {
+                if (androidArmedUntil <= 0L) return
+                if (SystemClock.uptimeMillis() >= androidArmedUntil) {
+                    disarmAndroidInput()
+                } else {
+                    refreshAndroidInputButton()
+                    androidArmHandler.postDelayed(this, 1000L)
+                }
+            }
+        }, 1000L)
+    }
+
+    private fun disarmAndroidInput() {
+        if (androidArmedUntil <= 0L) return
+        androidArmedUntil = 0L
+        androidArmHandler.removeCallbacksAndMessages(null)
+        refreshAndroidInputButton()
+        appendLog(getString(R.string.log_android_input_disarmed))
+    }
+
+    private fun handleAndroidInputEvent(o: JSONObject) {
+        androidArmedUntil = SystemClock.uptimeMillis() + ANDROID_ARM_MS
+        try {
+            when (o.optString("t")) {
+                "key" -> androidInjector.onKey(
+                    o.optInt("sc"), o.optBoolean("down"), o.optInt("e") == 1,
+                    o.optInt("c") == 1, o.optInt("s") == 1,
+                    o.optInt("a") == 1, o.optInt("w") == 1,
+                )
+                "unicode" -> androidInjector.onUnicode(o.optInt("cp"))
+                "mouse" -> androidInjector.onMouse(o.optInt("dx"), o.optInt("dy"))
+                "tap" -> androidInjector.onTap(o.optString("btn"))
+                "btn" -> androidInjector.onButton(o.optString("btn"), o.optBoolean("down"))
+                "tapmod" -> androidInjector.onTapMod(o.optInt("sc"), o.optInt("e") == 1)
+                "scroll" -> androidInjector.onScroll(o.optInt("dx"), o.optInt("dy"))
+            }
+        } catch (e: Exception) {
+            val message = e.message ?: "injection failed"
+            runOnUiThread { appendLog(getString(R.string.android_input_error, message)) }
+        }
+    }
+
     private fun launchPadOnSecondary() {
         val secondary = secondaryDisplay()
             ?: run {
@@ -909,11 +1043,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     // ---- FreerdpSession.Listener ----
 
     override fun onConnected() = runOnUiThread {
+        disarmAndroidInput()
         appendLog(getString(R.string.log_connected))
         handleDisplayTopologyChanged()
     }
 
     override fun onDisconnected(reason: String) = runOnUiThread {
+        disarmAndroidInput()
         appendLog(getString(R.string.log_disconnected, reason))
         pendingRdpConnection = null
         padLaunchedForSession = false
@@ -937,20 +1073,23 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         statusView.text = getString(R.string.status_server_waiting, InputServer.PORT)
     }
 
-    override fun onClientConnected() = runOnUiThread {
+    override fun onClientConnected(trusted: Boolean) = runOnUiThread {
         padClientConnected = true
         appendLog(getString(R.string.log_pad_connected))
+        if (trusted) appendLog(getString(R.string.log_android_input_trusted))
     }
 
-    override fun onClientDisconnected() = runOnUiThread {
+    override fun onClientDisconnected(trusted: Boolean) = runOnUiThread {
         padClientConnected = false
         appendLog(getString(R.string.log_pad_disconnected))
+        if (trusted) disarmAndroidInput()
     }
 
-    override fun onEvent(json: String) {
+    override fun onEvent(json: String, trusted: Boolean) {
         try {
             val event = JSONObject(json)
-            when (event.optString("t")) {
+            val type = event.optString("t")
+            when (type) {
                 "hello" -> displayTouchEnabled = event.optBoolean("displayTouch", true)
                 "display_touch" -> {
                     displayTouchEnabled = event.optBoolean("enabled", true)
@@ -962,6 +1101,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                     }
                 }
                 else -> {
+                    if (trusted && androidArmedUntil > SystemClock.uptimeMillis() &&
+                        isAndroidInputEvent(type)
+                    ) {
+                        handleAndroidInputEvent(event)
+                        return
+                    }
                     val s = session
                     if (s != null && s.isConnected) {
                         handleInputEvent(s, event)
@@ -1009,6 +1154,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     companion object {
 
         private const val SENSITIVITY = 2
+        private const val ANDROID_ARM_MS = 5000L
         private const val TAG = "WingRDP"
         private const val REQ_SETTINGS = 1001
         private const val DEFAULT_INPUT_PACKAGE = "com.wingrdp.pad"

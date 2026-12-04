@@ -42,6 +42,7 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         buildUi()
 
         client = PadClient(
+            context = this,
             initialDisplayTouchEnabled = displayTouchEnabled,
             onState = { state ->
                 runOnUiThread {
