@@ -2,22 +2,29 @@
 
 ## v1.3.0 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
+Display と Input の両方を同じバージョンで使ってください。Shizuku は Android 操作モードを使うときだけ必要です。
+Use both APKs from the same release. Shizuku is needed only for Android control mode.
+
 ### 日本語
 
-- Shizuku を使った実験的な **「Android 操作モード」** を追加しました。Display の「Android操作（実験的）」を ON にすると、WingPad から端末自体を操作できます。ON は 5 秒で自動的に OFF になり、WingPad から入力があるたびに延長されます。
-- 正規の WingRDP Input からのキー・マウス移動・左右クリック・スクロールを、端末のメインディスプレイへ注入します。
-- ON の間は、注入先の位置を示す矢印カーソルをメインディスプレイに表示します。オーバーレイ権限は Shizuku から自動で許可を試み、できない場合は「他のアプリの上に重ねて表示」の設定画面が開きます。
+- Shizuku を使った **「Android 操作モード」** を追加しました。Display の「Android操作（実験的）」を ON にすると、WingPad から端末自体を操作できます。
+- ON は、もう一度ボタンを押すまで続きます（RDP の接続・切断や Input の切断時にも OFF になります）。これまでのプレリリースにあった「5 秒で自動 OFF」は廃止しました。
+- ON の間、正規の WingRDP Input は端末にとって **本物の USB マウス・キーボード** として見えます。ポインターは Android 自身が描くため、入力欄をクリックしてもソフトキーボード（Gboard など）は出ません。左右クリック・スクロールも物理マウスと同じように効きます。
+- 仮想デバイスを作れない端末では、従来の方式（矢印カーソル表示・オーバーレイ権限が必要）に自動で切り替わります。
 - 公式 Input の接続方式を、Display と同一署名のアプリだけが接続できる **署名権限付き Binder サービス** に変更しました。Android 13 では別アプリ間の abstract LocalSocket が SELinux（MCS）により拒否されるためです。イベントの JSON 形式は従来どおりです。
-- TCP（`127.0.0.1:3390`）で接続する自作 Input は従来どおり RDP の操作に使えますが、Android への注入はできません。
+- Input は、Display が更新・再インストールされた後や入力の送信に失敗した後に、自動で接続し直すようになりました。
+- TCP（`127.0.0.1:3390`）で接続する自作 Input は従来どおり RDP の操作に使えますが、Android の操作はできません。
 - バージョンは `versionCode 21` / `versionName 1.3.0` です。
 
 ### English
 
-- Added an experimental **Android control mode** powered by Shizuku. Turn on **Android control (experimental)** in Display to control the device itself from the WingPad. It turns off automatically after 5 seconds, and each WingPad event extends the timer.
-- Keys, pointer movement, left/right clicks and scrolling from the official WingRDP Input are injected into the device's main display.
-- While it is on, an arrow pointer shows where injected events will land on the main display. Overlay permission is granted automatically through Shizuku when possible; otherwise the "Display over other apps" settings screen opens.
-- The official Input now connects through a **signature-protected Binder service** that only apps signed with the same key can bind. On Android 13, cross-app abstract LocalSockets are rejected by SELinux (MCS). The JSON event format is unchanged.
-- Custom Input clients that connect over TCP (`127.0.0.1:3390`) can still control RDP, but cannot inject into Android.
+- Added **Android control mode** powered by Shizuku. Turn on **Android control (experimental)** in Display to control the device itself from the WingPad.
+- It stays on until you tap the button again (it also turns off when the RDP session or the Input app disconnects). The 5 second auto-off of the pre-release is removed.
+- While it is on, the official WingRDP Input looks to the device like a **physical USB mouse and keyboard**. Android draws its own pointer, so tapping a text field does not bring up the soft keyboard (Gboard and similar). Left/right clicks and scrolling work like a real mouse.
+- On devices where the virtual devices cannot be created, it falls back to the previous method (arrow pointer, overlay permission required).
+- The official Input connects through a **signature-protected Binder service** that only apps signed with the same key can bind, because Android 13 rejects cross-app abstract LocalSockets under SELinux (MCS). The JSON event format is unchanged.
+- Input reconnects by itself after Display is updated or re-installed, and after a failed send.
+- Custom Input clients that connect over TCP (`127.0.0.1:3390`) can still control RDP, but cannot control Android.
 - Version: `versionCode 21` / `versionName 1.3.0`.
 
 ## v1.2.10-pre — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
