@@ -512,8 +512,9 @@ class AndroidInputInjector(private val context: Context) {
         if (state() != State.READY) return
         val target = hid
         if (target != null) {
-            // HID ホイールは正が「上」。1 目盛りは大きいので割って減らす
-            hidScrollY -= dy.toFloat() / HID_SCROLL_DIVISOR
+            // 指を上に動かした分（dy 負）で画面を上へスクロールさせる（HID ホイールは正が「上」）。
+            // RDP のホイールとは符号の流れが違うので、Android 操作では逆向きにする。1 目盛りは大きいので割って減らす
+            hidScrollY += dy.toFloat() / HID_SCROLL_DIVISOR
             hidScrollX += dx.toFloat() / HID_SCROLL_DIVISOR
             val wheel = hidScrollY.toInt()
             val pan = hidScrollX.toInt()
