@@ -314,11 +314,74 @@ class AndroidInputInjector(private val context: Context) {
         return bits
     }
 
+    /**
+     * パッドが JIS 配列か。Display の詳細設定に従う（「端末に従う」の場合は日本語ロケールなら JIS）。
+     */
+    private fun padLayoutIsJis(): Boolean {
+        val setting = AppSettings.keyboardLayout(context)
+        if (setting == AppSettings.LAYOUT_US) return false
+        if (setting == AppSettings.LAYOUT_JIS) return true
+        return context.resources.configuration.locales[0]?.language == "ja"
+    }
+
+    /** Windows JIS 配列で、スキャンコード（× Shift）が生む文字。英字・数字・対応外は null */
+    private fun jisKeyToChar(sc: Int, shift: Boolean): Char? {
+        val pair = JIS_KEYS[sc] ?: return null
+        return if (shift) pair.second else pair.first
+    }
+
+    /**
+     * JIS 物理配列の文字 → (HID Usage, Shift 必要か)。
+     * Android 側が日本語配列のキーボードとして解釈する前提。
+     */
+    private fun charToHidJis(c: Char): Pair<Int, Boolean>? = when (c) {
+        '!' -> 0x1E to true
+        '"' -> 0x1F to true
+        '#' -> 0x20 to true
+        '$' -> 0x21 to true
+        '%' -> 0x22 to true
+        '&' -> 0x23 to true
+        '\'' -> 0x24 to true
+        '(' -> 0x25 to true
+        ')' -> 0x26 to true
+        '0' -> 0x27 to false
+        in '1'..'9' -> (c - '1' + 0x1E) to false
+        '-' -> 0x2D to false
+        '=' -> 0x2D to true
+        '^' -> 0x2E to false
+        '~' -> 0x2E to true
+        '@' -> 0x2F to false
+        '`' -> 0x2F to true
+        '[' -> 0x30 to false
+        '{' -> 0x30 to true
+        ']' -> 0x31 to false
+        '}' -> 0x31 to true
+        ';' -> 0x33 to false
+        '+' -> 0x33 to true
+        ':' -> 0x34 to false
+        '*' -> 0x34 to true
+        '_' -> 0x87 to true
+        '\\' -> 0x88 to false
+        '\uFFE5' -> 0x88 to false
+        '|' -> 0x88 to true
+        ',' -> 0x36 to false
+        '<' -> 0x36 to true
+        '.' -> 0x37 to false
+        '>' -> 0x37 to true
+        '/' -> 0x38 to false
+        '?' -> 0x38 to true
+        ' ' -> 0x2C to false
+        in 'a'..'z' -> (c - 'a' + 0x04) to false
+        in 'A'..'Z' -> (c - 'A' + 0x04) to true
+        else -> null
+    }
+
     /** Android keycode → HID Usage ID (Keyboard / Keypad page 0x07) */
     private fun keycodeToUsage(code: Int): Int = when (code) {
         KeyEvent.KEYCODE_A -> 0x04
         in KeyEvent.KEYCODE_B..KeyEvent.KEYCODE_Z -> code - KeyEvent.KEYCODE_A + 0x04
-        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> code - KeyEvent.KEYCODE_0 + 0x1E
+        KeyEvent.KEYCODE_0 -> 0x27
+        in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> code - KeyEvent.KEYCODE_1 + 0x1E
         KeyEvent.KEYCODE_ENTER -> 0x28
         KeyEvent.KEYCODE_ESCAPE -> 0x29
         KeyEvent.KEYCODE_DEL -> 0x2A
@@ -381,8 +444,18 @@ class AndroidInputInjector(private val context: Context) {
         }
         val target = hid
         if (target != null) {
-            val usage = keycodeToUsage(code)
-            if (usage != 0) target.key(usage, down, hidMods(ctrl, shift, alt, win))
+            // 記号キーは、パッドの配列で印字された文字になるように送る。
+            // スキャンコードを位置のまま渡すと、Android 側の配列で別の文字になるため
+            var usage = keycodeToUsage(code)
+            var needShift = shift
+            val symbol = if (padLayoutIsJis()) jisKeyToChar(sc, shift) else null
+            if (symbol != null) {
+                charToHidJis(symbol)?.let {
+                    usage = it.first
+                    needShift = it.second
+                }
+            }
+            if (usage != 0) target.key(usage, down, hidMods(ctrl, needShift, alt, win))
             return
         }
         injectKey(code, sc, down, modsMeta(ctrl, shift, alt, win))
@@ -412,18 +485,23 @@ class AndroidInputInjector(private val context: Context) {
         } catch (_: Exception) {
             return
         }
+        if (hid != null) {
+            // パッドの配列でその文字が出るように、配列ごとの表で送る。
+            // 表に無い文字は HID キーボードでは出せないため何もしない
+            val viaLayout = if (padLayoutIsJis()) {
+                charToHidJis(char)
+            } else {
+                charToKey(char)?.let { keycodeToUsage(it.first) to it.second }
+            }
+            if (viaLayout != null && viaLayout.first != 0) {
+                val mods = if (viaLayout.second) 0x02 else 0
+                hid?.key(viaLayout.first, true, mods)
+                hid?.key(viaLayout.first, false, mods)
+            }
+            return
+        }
         val mapped = charToKey(char)
         if (mapped != null) {
-            val target = hid
-            if (target != null) {
-                val usage = keycodeToUsage(mapped.first)
-                if (usage != 0) {
-                    val shift = if (mapped.second) 0x02 else 0
-                    target.key(usage, true, shift)
-                    target.key(usage, false, shift)
-                }
-                return
-            }
             val meta = if (mapped.second) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
             injectKey(mapped.first, 0, true, meta)
             injectKey(mapped.first, 0, false, meta)
@@ -668,6 +746,19 @@ class AndroidInputInjector(private val context: Context) {
     }
 
     companion object {
+        /** Windows JIS 配列: 記号キーのスキャンコード → (無 Shift, Shift)。Shift 側が無ければ null */
+        private val JIS_KEYS: Map<Int, Pair<Char?, Char?>> = mapOf(
+            0x02 to ('1' to '!'), 0x03 to ('2' to '"'), 0x04 to ('3' to '#'),
+            0x05 to ('4' to '$'), 0x06 to ('5' to '%'), 0x07 to ('6' to '&'),
+            0x08 to ('7' to '\''), 0x09 to ('8' to '('), 0x0A to ('9' to ')'),
+            0x0B to ('0' to null),
+            0x0C to ('-' to '='), 0x0D to ('^' to '~'),
+            0x1A to ('@' to '`'), 0x1B to ('[' to '{'), 0x2B to (']' to '}'),
+            0x27 to (';' to '+'), 0x28 to (':' to '*'),
+            0x33 to (',' to '<'), 0x34 to ('.' to '>'), 0x35 to ('/' to '?'),
+            0x73 to ('\\' to '_'), 0x7D to ('\uFFE5' to '|'),
+        )
+
         private const val SENSITIVITY = 2
         /**
          * パッドのスクロール量 この値で HID ホイール 1 目盛り。
