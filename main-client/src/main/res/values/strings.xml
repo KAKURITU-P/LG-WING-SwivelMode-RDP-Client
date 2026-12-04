@@ -110,6 +110,7 @@
     <string name="android_input_permission">Grant Shizuku permission</string>
     <string name="android_input_error">Shizuku error: %1$s</string>
     <string name="android_input_hint">Experimental: control this Android device from WingPad. Only the official WingPad can send input. Turns off after 5 seconds of inactivity.</string>
+    <string name="cursor_overlay_permission_needed">Overlay permission is required to show the Android pointer</string>
     <string name="log_android_input_armed">Android input ON (Shizuku, experimental)</string>
     <string name="log_android_input_disarmed">Android input OFF</string>
     <string name="log_android_input_trusted">Official WingPad connected (trusted)</string>

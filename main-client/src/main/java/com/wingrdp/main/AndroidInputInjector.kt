@@ -36,6 +36,9 @@ class AndroidInputInjector(private val context: Context) {
 
     var onStateChanged: ((State) -> Unit)? = null
 
+    /** Called on the injecting thread whenever the tracked pointer moves. */
+    var onCursorMoved: ((Float, Float) -> Unit)? = null
+
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { _, result ->
         if (result == PackageManager.PERMISSION_GRANTED) {
             lastError = null
@@ -149,6 +152,15 @@ class AndroidInputInjector(private val context: Context) {
         cursorY = screenH / 2f
         pointerDownTime = 0L
         buttons = 0
+        notifyCursor()
+    }
+
+    fun cursorPositionX(): Float = cursorX
+
+    fun cursorPositionY(): Float = cursorY
+
+    private fun notifyCursor() {
+        runCatching { onCursorMoved?.invoke(cursorX, cursorY) }
     }
 
     private fun inject(event: InputEvent) {
@@ -277,6 +289,7 @@ class AndroidInputInjector(private val context: Context) {
         cursorY = (cursorY + dy * SENSITIVITY).coerceIn(0f, screenH - 1f)
         val action = if (buttons != 0) MotionEvent.ACTION_MOVE else MotionEvent.ACTION_HOVER_MOVE
         inject(motionEvent(action, cursorX, cursorY, buttons))
+        notifyCursor()
     }
 
     fun onButton(btn: String, down: Boolean) {

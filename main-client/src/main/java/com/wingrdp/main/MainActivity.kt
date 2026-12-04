@@ -27,6 +27,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
@@ -57,8 +58,11 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private lateinit var swivelGuideOverlay: View
     private lateinit var androidInputButton: Button
     private val androidInjector by lazy { AndroidInputInjector(this) }
+    private val androidCursorOverlay by lazy { AndroidCursorOverlay(this) }
     private val androidArmHandler = Handler(Looper.getMainLooper())
+    @Volatile
     private var androidArmedUntil = 0L
+    private var cursorOverlayRequested = false
     private val displayManager by lazy {
         getSystemService(DISPLAY_SERVICE) as DisplayManager
     }
@@ -140,6 +144,9 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             override fun onPadEvent(json: String) = onEvent(json, true)
         }
         androidInjector.onStateChanged = { runOnUiThread { refreshAndroidInputButton() } }
+        androidInjector.onCursorMoved = { x, y ->
+            runOnUiThread { androidCursorOverlay.move(x, y) }
+        }
         loadProfiles()
 
         tryLoadConnectionConfig()
@@ -174,6 +181,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     override fun onDestroy() {
         androidArmHandler.removeCallbacksAndMessages(null)
+        androidCursorOverlay.hide()
         PadInputBridge.sink = null
         androidInjector.destroy()
         session?.disconnect()
@@ -926,6 +934,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                     appendLog(getString(R.string.log_android_input_armed))
                     refreshAndroidInputButton()
                     scheduleAndroidArmRefresh()
+                    ensureAndroidCursorOverlay()
                 }
             }
             AndroidInputInjector.State.PERMISSION_NEEDED -> androidInjector.requestPermission()
@@ -946,6 +955,45 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         androidInputButton.text = getString(
             if (armed) R.string.android_input_on else R.string.android_input_off
         )
+        if (armed) {
+            androidCursorOverlay.show(
+                androidInjector.cursorPositionX(),
+                androidInjector.cursorPositionY(),
+            )
+        } else {
+            androidCursorOverlay.hide()
+        }
+    }
+
+    private fun ensureAndroidCursorOverlay() {
+        if (androidCursorOverlay.canDraw()) {
+            androidCursorOverlay.show(
+                androidInjector.cursorPositionX(),
+                androidInjector.cursorPositionY(),
+            )
+            return
+        }
+        if (cursorOverlayRequested) return
+        cursorOverlayRequested = true
+        androidCursorOverlay.requestPermissionAsync { granted ->
+            cursorOverlayRequested = false
+            if (granted) {
+                if (androidArmedUntil > SystemClock.uptimeMillis()) {
+                    androidCursorOverlay.show(
+                        androidInjector.cursorPositionX(),
+                        androidInjector.cursorPositionY(),
+                    )
+                }
+            } else {
+                appendLog(getString(R.string.cursor_overlay_permission_needed))
+                Toast.makeText(
+                    this,
+                    R.string.cursor_overlay_permission_needed,
+                    Toast.LENGTH_LONG,
+                ).show()
+                androidCursorOverlay.openPermissionSettings()
+            }
+        }
     }
 
     private fun scheduleAndroidArmRefresh() {

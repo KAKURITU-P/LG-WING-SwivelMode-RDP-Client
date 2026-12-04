@@ -9,6 +9,9 @@
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Drawn only while the experimental Android control mode is armed, to
+         show where injected pointer events will land. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Signature-level channel so only the official WingPad (same key) can
          request Android injection through PadInputService. -->

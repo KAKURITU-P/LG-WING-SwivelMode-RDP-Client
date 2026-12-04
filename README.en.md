@@ -80,6 +80,7 @@ Use [Shizuku](https://shizuku.rikka.app/) to control the Android device itself f
 - Install and start Shizuku beforehand.
 - In Display, tap **Android control (experimental)** to turn it on. It turns itself off after 5 seconds, and each event from the WingPad extends the timer.
 - While it is on, keys, pointer movement, left/right clicks and scrolling from the official WingRDP Input are injected into the device's main display.
+- While it is on, an arrow pointer shows where injected events will land on the main display. Overlay permission is granted automatically through Shizuku when possible; otherwise the "Display over other apps" settings screen opens.
 - Only the official WingRDP Input can inject. Display receives input through a signature-protected Binder service, so a custom Input connected over TCP can control RDP only, not Android.
 - Some keys or coordinates may not be injectable depending on the device and OS version. Treat it as experimental.
 
