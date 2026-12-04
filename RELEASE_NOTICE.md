@@ -10,6 +10,7 @@ Use both APKs from the same release. Shizuku is needed only for Android control 
 - Shizuku を使った **「Android 操作モード」** を追加しました。Display の「Android操作（実験的）」を ON にすると、WingPad から端末自体を操作できます。
 - ON は、もう一度ボタンを押すまで続きます（RDP の接続・切断や Input の切断時にも OFF になります）。これまでのプレリリースにあった「5 秒で自動 OFF」は廃止しました。
 - ON の間、正規の WingRDP Input は端末にとって **本物の USB マウス・キーボード** として見えます。ポインターは Android 自身が描くため、入力欄をクリックしてもソフトキーボード（Gboard など）は出ません。左右クリック・スクロールも物理マウスと同じように効きます。
+- RDP と Android 操作は同時に使えません。RDP 接続中に Android 操作を ON にすると、RDP を切断してから有効になります。
 - 仮想デバイスを作れない端末では、従来の方式（矢印カーソル表示・オーバーレイ権限が必要）に自動で切り替わります。
 - 公式 Input の接続方式を、Display と同一署名のアプリだけが接続できる **署名権限付き Binder サービス** に変更しました。Android 13 では別アプリ間の abstract LocalSocket が SELinux（MCS）により拒否されるためです。イベントの JSON 形式は従来どおりです。
 - Input は、Display が更新・再インストールされた後や入力の送信に失敗した後に、自動で接続し直すようになりました。
@@ -21,6 +22,7 @@ Use both APKs from the same release. Shizuku is needed only for Android control 
 - Added **Android control mode** powered by Shizuku. Turn on **Android control (experimental)** in Display to control the device itself from the WingPad.
 - It stays on until you tap the button again (it also turns off when the RDP session or the Input app disconnects). The 5 second auto-off of the pre-release is removed.
 - While it is on, the official WingRDP Input looks to the device like a **physical USB mouse and keyboard**. Android draws its own pointer, so tapping a text field does not bring up the soft keyboard (Gboard and similar). Left/right clicks and scrolling work like a real mouse.
+- RDP and Android control are exclusive. Turning Android control on while RDP is connected disconnects the RDP session first.
 - On devices where the virtual devices cannot be created, it falls back to the previous method (arrow pointer, overlay permission required).
 - The official Input connects through a **signature-protected Binder service** that only apps signed with the same key can bind, because Android 13 rejects cross-app abstract LocalSockets under SELinux (MCS). The JSON event format is unchanged.
 - Input reconnects by itself after Display is updated or re-installed, and after a failed send.

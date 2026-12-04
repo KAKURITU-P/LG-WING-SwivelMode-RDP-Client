@@ -85,6 +85,7 @@ export GRADLE_USER_HOME="H:/AIcoder/LGWingRDP/gradle-home"
 - [x] v1.2.8（Input 再起動抑制）を公開（`versionCode` 18／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.2.8)）
 - [ ] v1.2.9（トラックパッドクリック/ドラッグ改善・接続品質/音声設定）をプレリリース確認中（`versionCode` 19）
 - [x] v1.3.0（Shizuku による Android 操作モード。正規 Input を仮想 USB マウス/キーボードとして積末へ接続、5 秒自動 OFF を廃止、Input の自動再接続）を公開（`versionCode` 21／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.3.0)）
+- [x] v1.3.0（Shizuku による Android 操作モード。正規 Input を仮想 USB マウス/キーボードとして積末へ接続、5 秒自動 OFF を廃止、Input の自動再接続）を公開（`versionCode` 21／[GitHub Release](https://github.com/KAKURITU-P/LG-WING-SwivelMode-RDP-Client/releases/tag/v1.3.0)）
 - [x] `versionCode` / `versionName` を 10 / 1.2.0 へ更新
 - [ ] Input 側の振動 / Dispタッチ設定もバックアップ対象にするか判断（現状は Display のプリセットと詳細設定のみ）
 
