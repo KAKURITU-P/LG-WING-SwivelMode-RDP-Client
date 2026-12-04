@@ -49,6 +49,7 @@ class AndroidInputInjector(private val context: Context) {
 
     private var controller: Any? = null
     private var injectMethod: Method? = null
+    private var setActionButtonMethod: Method? = null
 
     private var screenW = 1080f
     private var screenH = 2340f
@@ -136,6 +137,14 @@ class AndroidInputInjector(private val context: Context) {
             InputEvent::class.java,
             Int::class.javaPrimitiveType,
         ).apply { isAccessible = true }
+        // Hidden API. Required for ACTION_BUTTON_PRESS/RELEASE, which mouse-aware
+        // apps (Chrome, WebView, ...) use instead of ACTION_DOWN/UP.
+        setActionButtonMethod = runCatching {
+            MotionEvent::class.java.getDeclaredMethod(
+                "setActionButton",
+                Int::class.javaPrimitiveType,
+            )
+        }.getOrNull()?.apply { isAccessible = true }
         resetCursor()
     }
 
@@ -184,6 +193,7 @@ class AndroidInputInjector(private val context: Context) {
         metaState: Int = 0,
         vScroll: Float = 0f,
         hScroll: Float = 0f,
+        actionButton: Int = 0,
     ): MotionEvent {
         val now = SystemClock.uptimeMillis()
         val downTime = if (pointerDownTime > 0L) pointerDownTime else now
@@ -199,12 +209,17 @@ class AndroidInputInjector(private val context: Context) {
             if (vScroll != 0f) setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll)
             if (hScroll != 0f) setAxisValue(MotionEvent.AXIS_HSCROLL, hScroll)
         }
-        return MotionEvent.obtain(
+        val event = MotionEvent.obtain(
             downTime, now, action, 1,
             arrayOf(properties), arrayOf(coords),
             metaState, buttonState, 1f, 1f,
             0, 0, InputDevice.SOURCE_MOUSE, Display.DEFAULT_DISPLAY,
         )
+        if (actionButton != 0) {
+            runCatching { setActionButtonMethod?.invoke(event, actionButton) }
+                .onFailure { android.util.Log.w(TAG, "setActionButton failed", it) }
+        }
+        return event
     }
 
     private fun keyEvent(keyCode: Int, scancode: Int, down: Boolean, metaState: Int): KeyEvent {
@@ -296,13 +311,33 @@ class AndroidInputInjector(private val context: Context) {
         if (state() != State.READY) return
         val bit = if (btn == "right") MotionEvent.BUTTON_SECONDARY else MotionEvent.BUTTON_PRIMARY
         if (down) {
-            if (buttons == 0) pointerDownTime = SystemClock.uptimeMillis()
+            val firstButton = buttons == 0
+            if (firstButton) pointerDownTime = SystemClock.uptimeMillis()
             buttons = buttons or bit
-            inject(motionEvent(MotionEvent.ACTION_DOWN, cursorX, cursorY, buttons))
+            // Mouse-aware apps expect ACTION_DOWN only for the first button and
+            // ACTION_BUTTON_PRESS for every press (Chrome/WebView ignore DOWN/UP
+            // alone, see scrcpy's Controller#injectTouch).
+            if (firstButton) {
+                inject(motionEvent(MotionEvent.ACTION_DOWN, cursorX, cursorY, buttons))
+            }
+            inject(
+                motionEvent(
+                    MotionEvent.ACTION_BUTTON_PRESS, cursorX, cursorY, buttons,
+                    actionButton = bit,
+                ),
+            )
         } else {
             buttons = buttons and bit.inv()
-            inject(motionEvent(MotionEvent.ACTION_UP, cursorX, cursorY, buttons))
-            if (buttons == 0) pointerDownTime = 0L
+            inject(
+                motionEvent(
+                    MotionEvent.ACTION_BUTTON_RELEASE, cursorX, cursorY, buttons,
+                    actionButton = bit,
+                ),
+            )
+            if (buttons == 0) {
+                inject(motionEvent(MotionEvent.ACTION_UP, cursorX, cursorY, 0))
+                pointerDownTime = 0L
+            }
         }
     }
 
