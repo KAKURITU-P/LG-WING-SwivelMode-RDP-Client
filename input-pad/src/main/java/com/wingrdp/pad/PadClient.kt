@@ -93,6 +93,18 @@ class PadClient(
             connected = false
             if (!stopped) onState(ConnectionState.RETRYING)
         }
+
+        override fun onBindingDied(name: ComponentName?) {
+            // Fired when the Display package is updated or re-installed. The
+            // old binding is dead and Android will not revive it, so drop the
+            // connection and bind again from scratch.
+            service = null
+            connected = false
+            if (!stopped) {
+                onState(ConnectionState.RETRYING)
+                scheduleRebind(REBIND_AFTER_UPDATE_MS)
+            }
+        }
     }
 
     fun start() {
@@ -106,6 +118,7 @@ class PadClient(
         connected = false
         outQueue.offer("") // wake the writer loop
         mainHandler.removeCallbacks(bindRunnable)
+        mainHandler.removeCallbacks(rebindRunnable)
         if (bound) {
             try {
                 val unregister = Message.obtain(null, MSG_UNREGISTER).apply {
@@ -160,7 +173,28 @@ class PadClient(
         mainHandler.postDelayed(bindRunnable, delayMs)
     }
 
+    private fun scheduleRebind(delayMs: Long = REBIND_DELAY_MS) {
+        if (stopped) return
+        mainHandler.removeCallbacks(rebindRunnable)
+        mainHandler.postDelayed(rebindRunnable, delayMs)
+    }
+
+    /** Drops the current binding (dead after a package update) and binds again. */
+    private fun forceRebind() {
+        if (stopped) return
+        if (bound) {
+            try {
+                appContext.unbindService(connection)
+            } catch (_: Exception) {
+            }
+            bound = false
+        }
+        bindIfNeeded()
+    }
+
     private val bindRunnable = Runnable { bindIfNeeded() }
+
+    private val rebindRunnable = Runnable { forceRebind() }
 
     private fun writerLoop() {
         while (!stopped) {
@@ -175,6 +209,9 @@ class PadClient(
                     TAG,
                     "send failed: ${e.javaClass.simpleName}: ${e.message}",
                 )
+                service = null
+                connected = false
+                mainHandler.post { scheduleRebind() }
             }
         }
     }
@@ -188,6 +225,7 @@ class PadClient(
         private const val DISPLAY_PACKAGE = "com.wingrdp.main"
         private const val DISPLAY_SERVICE = "com.wingrdp.main.PadInputService"
         private const val REBIND_DELAY_MS = 2000L
+        private const val REBIND_AFTER_UPDATE_MS = 500L
         private const val MSG_REGISTER = 1
         private const val MSG_UNREGISTER = 2
         private const val MSG_EVENT = 3
