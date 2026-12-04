@@ -137,7 +137,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
                 runOnUiThread {
                     padClientConnected = false
                     appendLog(getString(R.string.log_pad_disconnected))
-                    disarmAndroidInput()
+                    disarmAndroidInput("pad binder disconnected")
                 }
             }
 
@@ -926,7 +926,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         when (androidInjector.state()) {
             AndroidInputInjector.State.READY -> {
                 if (androidInputArmed) {
-                    disarmAndroidInput()
+                    disarmAndroidInput("button")
                 } else {
                     androidInjector.resetCursor()
                     androidInputArmed = true
@@ -994,12 +994,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         }
     }
 
-    private fun disarmAndroidInput() {
+    private fun disarmAndroidInput(reason: String) {
         if (!androidInputArmed) return
         androidInputArmed = false
         androidInjector.releaseAll()
         refreshAndroidInputButton()
-        appendLog(getString(R.string.log_android_input_disarmed))
+        // 期待せず OFF になったときに原因を追えるよう、理由を残す
+        appendLog("${getString(R.string.log_android_input_disarmed)} ($reason)")
     }
 
     private fun handleAndroidInputEvent(o: JSONObject) {
@@ -1073,13 +1074,13 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     // ---- FreerdpSession.Listener ----
 
     override fun onConnected() = runOnUiThread {
-        disarmAndroidInput()
+        disarmAndroidInput("rdp connected")
         appendLog(getString(R.string.log_connected))
         handleDisplayTopologyChanged()
     }
 
     override fun onDisconnected(reason: String) = runOnUiThread {
-        disarmAndroidInput()
+        disarmAndroidInput("rdp disconnected: $reason")
         appendLog(getString(R.string.log_disconnected, reason))
         pendingRdpConnection = null
         padLaunchedForSession = false
@@ -1112,7 +1113,7 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     override fun onClientDisconnected(trusted: Boolean) = runOnUiThread {
         padClientConnected = false
         appendLog(getString(R.string.log_pad_disconnected))
-        if (trusted) disarmAndroidInput()
+        if (trusted) disarmAndroidInput("pad tcp disconnected")
     }
 
     override fun onEvent(json: String, trusted: Boolean) {
