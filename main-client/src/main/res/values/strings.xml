@@ -111,7 +111,7 @@
     <string name="android_input_shizuku_missing">Shizuku is not installed or not running</string>
     <string name="android_input_permission">Grant Shizuku permission</string>
     <string name="android_input_error">Shizuku error: %1$s</string>
-    <string name="android_input_hint">Experimental: control this Android device from WingPad. While it is on, the WingPad keyboard uses the US layout (the half/full-width and yen keys are unavailable). Tap it again to turn it off. Turning it on disconnects RDP, and it cannot be used while RDP is connected.</string>
+    <string name="android_input_hint">Experimental: control the Android device from WingPad.</string>
     <string name="cursor_overlay_permission_needed">Overlay permission is required to show the Android pointer</string>
     <string name="log_android_input_armed">Android input ON (Shizuku, experimental)</string>
     <string name="log_android_input_disarmed">Android input OFF</string>

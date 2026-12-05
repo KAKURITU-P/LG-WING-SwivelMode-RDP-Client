@@ -111,7 +111,7 @@
     <string name="android_input_shizuku_missing">Shizukuが未導入または起動していません</string>
     <string name="android_input_permission">Shizukuの権限を許可する</string>
     <string name="android_input_error">Shizukuエラー: %1$s</string>
-    <string name="android_input_hint">実験的機能: WingPadからこのAndroid端末を操作します。ONの間はWingPadのキーボードがUS配列になり、半角/全角キーと￥キーは使えません。もう一度押すとOFFになります。RDP接続中にONにすると接続を切断します。</string>
+    <string name="android_input_hint">実験的機能: WingPadからAndroid側を操作します。</string>
     <string name="cursor_overlay_permission_needed">Androidカーソルを表示するにはオーバーレイ権限が必要です</string>
     <string name="log_android_input_armed">Android操作をONにしました（Shizuku・実験的）</string>
     <string name="log_android_input_disarmed">Android操作をOFFにしました</string>
