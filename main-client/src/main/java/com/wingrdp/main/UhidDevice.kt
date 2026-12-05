@@ -28,6 +28,8 @@ class UhidDevice(name: String, descriptor: ByteArray, private val bus: Int = BUS
     @Volatile
     private var closed = false
 
+    private var lastLed = -1
+
     init {
         // カーネル版によって受け付ける作成要求の形式が違うため、候補を順に試す
         var lastError: ErrnoException? = null
@@ -93,7 +95,23 @@ class UhidDevice(name: String, descriptor: ByteArray, private val bus: Int = BUS
                     reply.putShort(0)
                     writeRaw(reply.array())
                 }
-                // UHID_START / UHID_OPEN / UHID_OUTPUT（キーボードの LED 等）は無視してよい
+                UHID_OUTPUT -> {
+                    // struct uhid_output_req { u8 data[4096]; u16 size; u8 rtype }
+                    // キーボードなら LED 状態（bit1 Num, bit2 Caps, bit3 Scroll）。
+                    // Caps が ON だと Shift+文字の大小が反転するため、原因調査のために記録する
+                    if (n > 4 + HID_MAX_DESCRIPTOR_SIZE + 3) {
+                        val size = ByteBuffer.wrap(buffer, 4 + HID_MAX_DESCRIPTOR_SIZE, 2)
+                            .order(ByteOrder.LITTLE_ENDIAN).short.toInt()
+                        if (size > 0) {
+                            val led = buffer[4].toInt() and 0xFF
+                            if (led != lastLed) {
+                                lastLed = led
+                                Log.i(TAG, "keyboard leds: caps=${(led and 0x02) != 0} num=${(led and 0x01) != 0}")
+                            }
+                        }
+                    }
+                }
+                // UHID_START / UHID_OPEN は無視してよい
             }
         }
     }

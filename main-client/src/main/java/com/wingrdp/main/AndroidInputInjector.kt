@@ -405,6 +405,12 @@ class AndroidInputInjector(private val context: Context) {
             // スキャンコードを位置のまま渡すと、Android 側の配列で別の文字になるため
             var usage = keycodeToUsage(code)
             var needShift = shift
+            // JIS の半角/全角キー。US 配列の ` として解釈されないよう、かなキー (HID 0x88) として送る。
+            // 日本語 IME はこのキーで日本語／英数を切り替える
+            if (padLayoutIsJis() && sc == 0x29) {
+                usage = 0x88
+                needShift = false
+            }
             // 円記号は US 配列に無いのでバックスラッシュとして出す
             val symbol = if (padLayoutIsJis()) {
                 jisKeyToChar(sc, shift)?.let { if (it == '￥') '\\' else it }
