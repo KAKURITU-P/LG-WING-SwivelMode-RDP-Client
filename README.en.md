@@ -75,16 +75,16 @@ See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving t
 
 ## Android control mode
 
-Use [Shizuku](https://shizuku.rikka.app/) to control the Android device itself from the WingPad keyboard and touchpad. It is separate from RDP.
+Use [Shizuku](https://shizuku.rikka.app/) to control the Android device itself from the WingPad keyboard and touchpad. This is an experimental feature separate from RDP.
 
 - Install and start Shizuku beforehand.
-- In Display, tap **Android control** to turn it on. It stays on until you tap it again (it also turns off when the Input app disconnects or an RDP session starts).
+- In Display, tap **Android control (experimental)** to turn it on. It stays on until you tap it again (it also turns off when the Input app disconnects or an RDP session starts).
 - While it is on, the official WingRDP Input looks to the device like a **physical USB mouse and keyboard**. Android draws its own pointer, and tapping a text field does not bring up the soft keyboard (Gboard and similar).
 - While it is on, the Input keyboard switches to the **US layout** (and returns to the layout chosen in settings when off). The device has no JIS layout for physical keyboards and always resolves attached keyboards as US. RDP sessions keep the usual layout.
 - Because of that, the half/full-width and yen keys are not available during Android control. Switch the Japanese input method on the device itself.
 - Only the official WingRDP Input can control Android. Display receives input through a signature-protected Binder service, so a custom Input connected over TCP can control RDP only.
 - On devices where the virtual devices cannot be created, it falls back to the previous method, which shows an arrow pointer and needs the overlay permission (granted through Shizuku when possible; otherwise the "Display over other apps" settings screen opens).
-- Some keys or coordinates may not be injectable depending on the device and OS version.
+- Some keys or coordinates may not be injectable depending on the device and OS version. Treat it as experimental.
 
 ## Check for updates
 
