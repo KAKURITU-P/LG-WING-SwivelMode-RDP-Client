@@ -406,10 +406,10 @@ class AndroidInputInjector(private val context: Context) {
             // スキャンコードを位置のまま渡すと、Android 側の配列で別の文字になるため
             var usage = keycodeToUsage(code)
             var needShift = shift
-            // JIS の半角/全角キー。US 配列の ` として解釈されないよう、かなキー (HID 0x88) として送る。
-            // 日本語 IME はこのキーで日本語／英数を切り替える
+            // JIS の半角/全角キー。US 配列の ` として解釈されないよう、専用の HID Usage で送る。
+            // カーネルはこれを KEY_ZENKAKUHANKAKU(85) に変え、Android は KEYCODE_ZENKAKU_HANKAKU にする
             if (padLayoutIsJis() && sc == 0x29) {
-                usage = 0x88
+                usage = HID_USAGE_ZENKAKU_HANKAKU
                 needShift = false
             }
             // 円記号は US 配列に無いのでバックスラッシュとして出す
@@ -439,6 +439,11 @@ class AndroidInputInjector(private val context: Context) {
     /** @return 仮想キーボードで打てた場合 true。false なら呼び出し側が別の手段で送る */
     fun onPrintedKey(cp: Int, down: Boolean, ctrl: Boolean, alt: Boolean, win: Boolean): Boolean {
         if (state() != State.READY || hid == null) return false
+        // 円記号は US 配列にキーが無い。JIS の ¥ キー (KEY_YEN → KEYCODE_YEN) として送る
+        if (cp == 0xFFE5 || cp == 0xA5) {
+            hid?.key(HID_USAGE_YEN, down, hidMods(ctrl, false, alt, win))
+            return true
+        }
         val c = Character.toChars(cp).first()
         val mapped = charToKey(c) ?: return false
         val usage = keycodeToUsage(mapped.first)
@@ -735,6 +740,10 @@ class AndroidInputInjector(private val context: Context) {
             0x33 to (',' to '<'), 0x34 to ('.' to '>'), 0x35 to ('/' to '?'),
             0x73 to ('\\' to '_'), 0x7D to ('\uFFE5' to '|'),
         )
+
+        /** HID Usage (Keyboard page) の日本語キー。カーネルの hid_keyboard[] 表と整合する値 */
+        private const val HID_USAGE_ZENKAKU_HANKAKU = 0x8D
+        private const val HID_USAGE_YEN = 0x85
 
         private const val SENSITIVITY = 2
         /**
