@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.Display
 import android.view.InputDevice
 import android.view.InputEvent
@@ -489,22 +490,20 @@ class AndroidInputInjector(private val context: Context) {
             injectKey(mapped.first, 0, false, meta)
             return
         }
-        // Best effort for non-ASCII: KeyEvent#setCharacters is a non-SDK API.
+        // キーに対応しない文字は ACTION_MULTIPLE（adb shell input text と同じ仕組み）で直接届ける。
+        // DOWN/UP に文字を付けた KEYCODE_UNKNOWN は、アプリによっては無視される。
+        // KeyEvent(long, String) は non-SDK API なのでリフレクションで使う。
         val result = runCatching {
-            val setCharacters = KeyEvent::class.java.getDeclaredMethod(
-                "setCharacters", CharSequence::class.java,
-            )
-            setCharacters.isAccessible = true
             val chars = String(Character.toChars(codePoint))
-            val down = keyEvent(KeyEvent.KEYCODE_UNKNOWN, 0, true, 0)
-            val up = keyEvent(KeyEvent.KEYCODE_UNKNOWN, 0, false, 0)
-            setCharacters.invoke(down, chars)
-            setCharacters.invoke(up, chars)
-            inject(down)
-            inject(up)
+            val ctor = KeyEvent::class.java.getDeclaredConstructor(
+                java.lang.Long.TYPE, String::class.java,
+            ).apply { isAccessible = true }
+            val event = ctor.newInstance(SystemClock.uptimeMillis(), chars) as KeyEvent
+            inject(event)
         }
         if (result.isFailure) {
             lastError = "unicode U+%04X is not supported".format(codePoint)
+            Log.w(TAG, "unicode input U+%04X failed: ${result.exceptionOrNull()}")
         }
     }
 
