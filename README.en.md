@@ -78,7 +78,7 @@ See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving t
 Use [Shizuku](https://shizuku.rikka.app/) to control the Android device itself from the WingPad keyboard and touchpad. This is an experimental feature separate from RDP.
 
 - Install and start Shizuku beforehand.
-- In Display, tap **Android control (experimental)** to turn it on. It stays on until you tap it again (it also turns off when the Input app disconnects or an RDP session starts).
+- In Display, turn on **Enable experimental features** in Settings and save. The connection screen then shows **Android control (experimental)**; tap it to turn on. It stays on until you tap it again (it also turns off when the Input app disconnects or an RDP session starts).
 - While it is on, the official WingRDP Input looks to the device like a **physical USB mouse and keyboard**. Android draws its own pointer, and tapping a text field does not bring up the soft keyboard (Gboard and similar).
 - While it is on, the Input keyboard switches to the **US layout** (and returns to the layout chosen in settings when off). The device has no JIS layout for physical keyboards and always resolves attached keyboards as US. RDP sessions keep the usual layout.
 - Because of that, the half/full-width and yen keys are not available during Android control. Switch the Japanese input method on the device itself.

@@ -7,7 +7,7 @@ Use both APKs from the same release. Shizuku is needed only for Android control 
 
 ### 日本語
 
-- Shizuku を使った **「Android 操作モード」** を追加しました。Display の「Android操作（実験的）」を ON にすると、WingPad から端末自体を操作できます。
+- Shizuku を使った **「Android 操作モード」** を追加しました。詳細設定の「実験的機能を有効化する」を ON にすると接続画面に現れる「Android操作（実験的）」を ON にすると、WingPad から端末自体を操作できます。
 - ON は、もう一度ボタンを押すまで続きます（Input の切断時や RDP 接続中には OFF になります）。これまでのプレリリースにあった「5 秒で自動 OFF」は廃止しました。
 - ON の間、正規の WingRDP Input は端末にとって **本物の USB マウス・キーボード** として見えます。ポインターは Android 自身が描くため、入力欄をクリックしてもソフトキーボード（Gboard など）は出ません。左右クリック・スクロールも物理マウスと同じように効きます。
 - RDP と Android 操作は同時に使えません。RDP 接続中に Android 操作を ON にすると、RDP を切断してから有効になります。
@@ -20,7 +20,7 @@ Use both APKs from the same release. Shizuku is needed only for Android control 
 
 ### English
 
-- Added **Android control mode** powered by Shizuku. Turn on **Android control (experimental)** in Display to control the device itself from the WingPad.
+- Added **Android control mode** powered by Shizuku. Turn on **Enable experimental features** in the Display settings, then turn on **Android control (experimental)** on the connection screen to control the device itself from the WingPad.
 - It stays on until you tap the button again (it also turns off when the Input app disconnects or an RDP session starts). The 5 second auto-off of the pre-release is removed.
 - While it is on, the official WingRDP Input looks to the device like a **physical USB mouse and keyboard**. Android draws its own pointer, so tapping a text field does not bring up the soft keyboard (Gboard and similar). Left/right clicks and scrolling work like a real mouse.
 - RDP and Android control are exclusive. Turning Android control on while RDP is connected disconnects the RDP session first.

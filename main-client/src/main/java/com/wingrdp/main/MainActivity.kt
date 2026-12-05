@@ -451,19 +451,22 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
             addView(deleteProfileButton)
             addView(padButton)
             addView(settingsButton)
-            addView(TextView(this@MainActivity).apply {
-                text = getString(R.string.android_input_heading)
-                textSize = 14f
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.label))
-                setPadding(0, dp(12), 0, 0)
-            })
-            addView(androidInputButton)
-            addView(TextView(this@MainActivity).apply {
-                text = getString(R.string.android_input_hint)
-                textSize = 12f
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
-                setPadding(0, dp(4), 0, dp(8))
-            })
+            // Android 操作は実験的機能なので、詳細設定で出したときだけボタンを置く
+            if (AppSettings.experimentalFeatures(this@MainActivity)) {
+                addView(TextView(this@MainActivity).apply {
+                    text = getString(R.string.android_input_heading)
+                    textSize = 14f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.label))
+                    setPadding(0, dp(12), 0, 0)
+                })
+                addView(androidInputButton)
+                addView(TextView(this@MainActivity).apply {
+                    text = getString(R.string.android_input_hint)
+                    textSize = 12f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
+                    setPadding(0, dp(4), 0, dp(8))
+                })
+            }
         }
 
         formScroll = ScrollView(this).apply { addView(formPanel) }

@@ -33,6 +33,7 @@ object AppSettings {
     private const val KEY_INPUT_PACKAGE = "input_package"
     private const val KEY_INPUT_ACTIVITY = "input_activity"
     private const val KEY_INPUT_APPS = "input_apps"
+    private const val KEY_EXPERIMENTAL = "experimental_features"
 
     /** An input app the user explicitly registered in Display settings. */
     data class InputApp(
@@ -133,6 +134,13 @@ object AppSettings {
                 }
             }.toString(),
         ).commit()
+
+    /** 実験的機能（Android 操作など）を本体画面に出すか。既定では出さない。 */
+    fun experimentalFeatures(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_EXPERIMENTAL, false)
+
+    fun setExperimentalFeatures(context: Context, value: Boolean) =
+        prefs(context).edit().putBoolean(KEY_EXPERIMENTAL, value).commit()
 
     /** Sent to the input client immediately after it connects. */
     /**

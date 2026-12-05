@@ -27,6 +27,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 import java.util.Date
 
 /** Display-side settings: UI language, keyboard layout and auto-launched input app. */
@@ -43,6 +44,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var apps: List<AppSettings.InputApp>
     private val addedApps = mutableListOf<AppSettings.InputApp>()
     private var pendingBackupJson: String? = null
+    private lateinit var experimentalSwitch: SwitchCompat
 
     private val exportBackupLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -273,6 +275,18 @@ class SettingsActivity : AppCompatActivity() {
             }, alt = true,
         ))
 
+        experimentalSwitch = SwitchCompat(this).apply {
+            text = getString(R.string.settings_experimental)
+            isChecked = AppSettings.experimentalFeatures(this@SettingsActivity)
+        }
+        root.addView(experimentalSwitch)
+        root.addView(TextView(this).apply {
+            text = getString(R.string.settings_experimental_hint)
+            textSize = 13f
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_hint))
+            setPadding(dp(4), dp(4), dp(4), dp(16))
+        })
+
         root.addView(primaryButton(getString(R.string.settings_save)) {
             AppSettings.setUiLanguage(
                 this@SettingsActivity,
@@ -308,6 +322,7 @@ class SettingsActivity : AppCompatActivity() {
                 AppSettings.setInputActivity(this@SettingsActivity, app.activityName)
             }
             AppSettings.setInputApps(this@SettingsActivity, addedApps)
+            AppSettings.setExperimentalFeatures(this@SettingsActivity, experimentalSwitch.isChecked)
             Toast.makeText(applicationContext, R.string.settings_saved, Toast.LENGTH_SHORT).show()
             setResult(RESULT_OK)
             finish()

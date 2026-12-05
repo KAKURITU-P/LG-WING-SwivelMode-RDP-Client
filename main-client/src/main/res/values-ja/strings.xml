@@ -87,6 +87,8 @@
     <string name="settings_input_removed">削除しました: %1$s</string>
     <string name="settings_input_empty">追加済みのアプリはありません</string>
     <string name="settings_app_info">アプリ情報</string>
+    <string name="settings_experimental">実験的機能を有効化する</string>
+    <string name="settings_experimental_hint">接続画面に実験的な「Android操作」（Shizuku）の項目を表示します。</string>
     <string name="settings_save">設定を保存して戻る</string>
     <string name="settings_discard">保存せずに戻る</string>
     <string name="settings_saved">設定を保存しました</string>

@@ -87,6 +87,8 @@
     <string name="settings_input_removed">Removed: %1$s</string>
     <string name="settings_input_empty">No apps added yet</string>
     <string name="settings_app_info">App info</string>
+    <string name="settings_experimental">Enable experimental features</string>
+    <string name="settings_experimental_hint">Shows the experimental Android input (Shizuku) section on the connection screen.</string>
     <string name="settings_save">Save settings &amp; return</string>
     <string name="settings_discard">Back without saving</string>
     <string name="settings_saved">Settings saved</string>
