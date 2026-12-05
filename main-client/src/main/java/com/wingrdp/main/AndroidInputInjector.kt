@@ -305,16 +305,6 @@ class AndroidInputInjector(private val context: Context) {
         ) as? KeyEvent) ?: KeyEvent(now, now, action, keyCode, 0, metaState)
     }
 
-    /** HID の修飾ビット (LCtrl, LShift, LAlt, LGUI) */
-    private fun hidMods(ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean): Int {
-        var bits = 0
-        if (ctrl) bits = bits or 0x01
-        if (shift) bits = bits or 0x02
-        if (alt) bits = bits or 0x04
-        if (win) bits = bits or 0x08
-        return bits
-    }
-
     /**
      * パッドが JIS 配列か。Android 側の解釈は US 配列なので、JIS のキーパッドのみ文字を経由する。Display の詳細設定に従う（「端末に従う」の場合は日本語ロケールなら JIS）。
      */
@@ -332,49 +322,6 @@ class AndroidInputInjector(private val context: Context) {
     private fun jisKeyToChar(sc: Int, shift: Boolean): Char? {
         val pair = JIS_KEYS[sc] ?: return null
         return if (shift) pair.second else pair.first
-    }
-
-    /** Android keycode → HID Usage ID (Keyboard / Keypad page 0x07) */
-    private fun keycodeToUsage(code: Int): Int = when (code) {
-        KeyEvent.KEYCODE_A -> 0x04
-        in KeyEvent.KEYCODE_B..KeyEvent.KEYCODE_Z -> code - KeyEvent.KEYCODE_A + 0x04
-        KeyEvent.KEYCODE_0 -> 0x27
-        in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> code - KeyEvent.KEYCODE_1 + 0x1E
-        KeyEvent.KEYCODE_ENTER -> 0x28
-        KeyEvent.KEYCODE_ESCAPE -> 0x29
-        KeyEvent.KEYCODE_DEL -> 0x2A
-        KeyEvent.KEYCODE_TAB -> 0x2B
-        KeyEvent.KEYCODE_SPACE -> 0x2C
-        KeyEvent.KEYCODE_MINUS -> 0x2D
-        KeyEvent.KEYCODE_EQUALS -> 0x2E
-        KeyEvent.KEYCODE_LEFT_BRACKET -> 0x2F
-        KeyEvent.KEYCODE_RIGHT_BRACKET -> 0x30
-        KeyEvent.KEYCODE_BACKSLASH -> 0x31
-        KeyEvent.KEYCODE_SEMICOLON -> 0x33
-        KeyEvent.KEYCODE_APOSTROPHE -> 0x34
-        KeyEvent.KEYCODE_GRAVE -> 0x35
-        KeyEvent.KEYCODE_COMMA -> 0x36
-        KeyEvent.KEYCODE_PERIOD -> 0x37
-        KeyEvent.KEYCODE_SLASH -> 0x38
-        KeyEvent.KEYCODE_CAPS_LOCK -> 0x39
-        in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> code - KeyEvent.KEYCODE_F1 + 0x3A
-        KeyEvent.KEYCODE_INSERT -> 0x49
-        KeyEvent.KEYCODE_MOVE_HOME -> 0x4A
-        KeyEvent.KEYCODE_PAGE_UP -> 0x4B
-        KeyEvent.KEYCODE_FORWARD_DEL -> 0x4C
-        KeyEvent.KEYCODE_MOVE_END -> 0x4D
-        KeyEvent.KEYCODE_PAGE_DOWN -> 0x4E
-        KeyEvent.KEYCODE_DPAD_RIGHT -> 0x4F
-        KeyEvent.KEYCODE_DPAD_LEFT -> 0x50
-        KeyEvent.KEYCODE_DPAD_DOWN -> 0x51
-        KeyEvent.KEYCODE_DPAD_UP -> 0x52
-        KeyEvent.KEYCODE_MENU -> 0x65
-        KeyEvent.KEYCODE_CTRL_LEFT -> 0xE0
-        KeyEvent.KEYCODE_SHIFT_LEFT -> 0xE1
-        KeyEvent.KEYCODE_ALT_LEFT -> 0xE2
-        KeyEvent.KEYCODE_META_LEFT -> 0xE3
-        KeyEvent.KEYCODE_META_RIGHT -> 0xE7
-        else -> 0
     }
 
     private fun modsMeta(ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean): Int {
@@ -395,60 +342,50 @@ class AndroidInputInjector(private val context: Context) {
         ctrl: Boolean, shift: Boolean, alt: Boolean, win: Boolean,
     ) {
         if (state() != State.READY) return
-        val code = scancodeToKeyCode(sc, ext)
+        var code = scancodeToKeyCode(sc, ext)
         if (code == KeyEvent.KEYCODE_UNKNOWN) {
             lastError = String.format("unsupported scancode 0x%02X", sc)
             return
         }
-        val target = hid
-        if (target != null) {
-            // 記号キーは、パッドの配列で印字された文字になるように送る。
-            // スキャンコードを位置のまま渡すと、Android 側の配列で別の文字になるため
-            var usage = keycodeToUsage(code)
-            var needShift = shift
-            // JIS の半角/全角キー。US 配列の ` として解釈されないよう、専用の HID Usage で送る。
-            // カーネルはこれを KEY_ZENKAKUHANKAKU(85) に変え、Android は KEYCODE_ZENKAKU_HANKAKU にする
-            if (padLayoutIsJis() && sc == 0x29) {
-                usage = HID_USAGE_ZENKAKU_HANKAKU
+        var needShift = shift
+        // 記号キーは、パッドの配列で印字された文字になるように送る。
+        // JIS 配列の記号は Android のキーコードへ変換する。
+        if (padLayoutIsJis()) {
+            if (sc == 0x29) {
+                // 半角/全角キー。US 配列の ` として解釈されないよう専用キーで送る
+                code = KeyEvent.KEYCODE_ZENKAKU_HANKAKU
                 needShift = false
-            }
-            // 円記号は US 配列に無いのでバックスラッシュとして出す
-            val symbol = if (padLayoutIsJis()) {
-                jisKeyToChar(sc, shift)?.let { if (it == '￥') '\\' else it }
             } else {
-                null
-            }
-            if (symbol != null) {
-                // Android 側はこの仮想キーボードを US 配列として解釈する（実機確認）。
-                // そのため、印字された文字 → US 配列のキーに変える
-                charToKey(symbol)?.let {
-                    usage = keycodeToUsage(it.first)
-                    needShift = it.second
+                // 円記号は US 配列に無いのでバックスラッシュとして出す
+                val symbol = jisKeyToChar(sc, shift)?.let { if (it == '￥') '\\' else it }
+                if (symbol != null) {
+                    charToKey(symbol)?.let {
+                        code = it.first
+                        needShift = it.second
+                    }
                 }
             }
-            if (usage != 0) target.key(usage, down, hidMods(ctrl, needShift, alt, win))
-            return
         }
-        injectKey(code, sc, down, modsMeta(ctrl, shift, alt, win))
+        // パッドはサブ画面 (display 4) でフォーカスを取るため、UHID キーボードのまま
+        // だとキー入力がパッド側へ配送されてしまう。キーは display 0 を明示して注入する。
+        injectKey(code, sc, down, modsMeta(ctrl, needShift, alt, win))
     }
 
     /**
-     * 印字された文字が分かっているキー。Android 側はこの仮想キーボードを US 配列として解釈するので、
+     * 印字された文字が分かっているキー。Android のキーコードは US 配列として扱われるので、
      * 文字 → US 配列のキーで送ればパッドの配列に依らず正しい文字になる。
      */
-    /** @return 仮想キーボードで打てた場合 true。false なら呼び出し側が別の手段で送る */
+    /** @return 文字を送れた場合 true。false なら呼び出し側が別の手段で送る */
     fun onPrintedKey(cp: Int, down: Boolean, ctrl: Boolean, alt: Boolean, win: Boolean): Boolean {
-        if (state() != State.READY || hid == null) return false
+        if (state() != State.READY) return false
         // 円記号は US 配列にキーが無い。JIS の ¥ キー (KEY_YEN → KEYCODE_YEN) として送る
         if (cp == 0xFFE5 || cp == 0xA5) {
-            hid?.key(HID_USAGE_YEN, down, hidMods(ctrl, false, alt, win))
+            injectKey(KeyEvent.KEYCODE_YEN, 0, down, modsMeta(ctrl, false, alt, win))
             return true
         }
         val c = Character.toChars(cp).first()
         val mapped = charToKey(c) ?: return false
-        val usage = keycodeToUsage(mapped.first)
-        if (usage == 0) return false
-        hid?.key(usage, down, hidMods(ctrl, mapped.second, alt, win))
+        injectKey(mapped.first, 0, down, modsMeta(ctrl, mapped.second, alt, win))
         return true
     }
 
@@ -456,15 +393,6 @@ class AndroidInputInjector(private val context: Context) {
         if (state() != State.READY) return
         val code = scancodeToKeyCode(sc, ext)
         if (code == KeyEvent.KEYCODE_UNKNOWN) return
-        val target = hid
-        if (target != null) {
-            val usage = keycodeToUsage(code)
-            if (usage != 0) {
-                target.key(usage, true, 0)
-                target.key(usage, false, 0)
-            }
-            return
-        }
         injectKey(code, sc, true, 0)
         injectKey(code, sc, false, 0)
     }
@@ -476,21 +404,13 @@ class AndroidInputInjector(private val context: Context) {
         } catch (_: Exception) {
             return
         }
-        if (hid != null) {
-            // Android 側はこの仮想キーボードを US 配列として解釈する（実機確認）。
-            // そのため、文字 → US 配列のキーに変えて送る。表に無い文字は出せないため何もしない
-            val viaLayout = charToKey(char)?.let { keycodeToUsage(it.first) to it.second }
-            if (viaLayout != null && viaLayout.first != 0) {
-                val mods = if (viaLayout.second) 0x02 else 0
-                hid?.key(viaLayout.first, true, mods)
-                hid?.key(viaLayout.first, false, mods)
-                return
-            }
-            // キーが無い文字（￥ など）は下の直接入力に落ちる
-        }
         val mapped = charToKey(char)
         if (mapped != null) {
-            val meta = if (mapped.second) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+            val meta = if (mapped.second) {
+                KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+            } else {
+                0
+            }
             injectKey(mapped.first, 0, true, meta)
             injectKey(mapped.first, 0, false, meta)
             return
@@ -740,10 +660,6 @@ class AndroidInputInjector(private val context: Context) {
             0x33 to (',' to '<'), 0x34 to ('.' to '>'), 0x35 to ('/' to '?'),
             0x73 to ('\\' to '_'), 0x7D to ('\uFFE5' to '|'),
         )
-
-        /** HID Usage (Keyboard page) の日本語キー。カーネルの hid_keyboard[] 表と整合する値 */
-        private const val HID_USAGE_ZENKAKU_HANKAKU = 0x8D
-        private const val HID_USAGE_YEN = 0x85
 
         private const val SENSITIVITY = 2
         /**

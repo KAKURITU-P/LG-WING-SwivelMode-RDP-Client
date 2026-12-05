@@ -3,7 +3,6 @@ package com.wingrdp.pad
 import android.app.Activity
 import android.os.Build
 import android.view.Display
-import android.view.WindowManager
 
 /** Gets the display associated with an Activity on both API 28-29 and API 30+. */
 object DisplayCompat {
@@ -15,14 +14,8 @@ object DisplayCompat {
             activity.windowManager.defaultDisplay.displayId
         }
 
-    /**
-     * サブ画面ではフォーカスを取らない。フォーカス可能なウィンドウがあると、
-     * パッドに指を触れるたびに入力フォーカスがサブ画面へ移り、メイン画面の
-     * ウィンドウがタッチを受け付けなくなる（Android 操作モードの注入クリックや
-     * スクロールが破棄される）。パッドはタッチだけで動くためフォーカスは不要。
-     */
-    fun keepFocusOnMainDisplay(activity: Activity) {
-        if (displayId(activity) == Display.DEFAULT_DISPLAY) return
-        activity.window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-    }
+    // サブ画面のパッドはフォーカスを取る（フォーカスが無いとナビバーを隠せず、
+    // 下端のトラックパッドでホームジェスチャを誤るため）。Android 操作モードの
+    // キー入力はメイン画面 (display 0) を明示して注入し、マウスは既定ディスプレイに
+    // 紐づくので、パッドにフォーカスが移ってもメイン画面の操作は影響を受けない。
 }

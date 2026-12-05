@@ -1,5 +1,27 @@
 ﻿# リリースノート / Release notes
 
+## v1.3.1 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
+
+Display と Input の両方を同じバージョンで使ってください。Shizuku は Android 操作モードを使うときだけ必要です。
+Use both APKs from the same release. Shizuku is needed only for Android control mode.
+
+### 日本語
+
+- Android 操作モードで、パッドに触れてサブ画面へフォーカスが移ると、キーボード入力がメイン画面に届かず文字が入らない問題を修正しました。キーは常にメイン画面（display 0）へ明示して送ります。
+- Android 操作モードで、Shift を押していない英字が大文字で入力される問題を修正しました。Shift を押したときだけ大文字になります。
+- サブ画面のパッドがフォーカスを取れるようにし、ステータスバーとナビゲーションバーを隠すようにしました。下端のトラックパッド操作がホームジェスチャとして誤検出されにくくなります。
+- RDP 接続中のキーボード／マウス操作は従来どおりです。
+- Android 操作モードは引き続き実験的機能です。
+- バージョンは `versionCode 22` / `versionName 1.3.1` です。
+
+### English
+
+- Fixed Android control mode losing keyboard input when touching the pad moved focus to the secondary display. Keys are now always injected into the main display (display 0).
+- Fixed unshifted letters being sent as uppercase in Android control mode. Letters are uppercase only while Shift is held.
+- The secondary-display pad can now take focus and hide the status and navigation bars, so trackpad input along the bottom edge is less likely to trigger the home gesture by mistake.
+- Android control mode remains experimental.
+- Version: `versionCode 22` / `versionName 1.3.1`.
+
 ## v1.3.0 — v1.2.0以降から上書き更新可 / In-place update from v1.2.0 or later（同じ正規鍵 / same release key）
 
 Display と Input の両方を同じバージョンで使ってください。Shizuku は Android 操作モードを使うときだけ必要です。

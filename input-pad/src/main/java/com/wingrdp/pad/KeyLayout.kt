@@ -47,7 +47,11 @@ object KeyLayout {
         if (label == "ー") return '-'
         if (label.length != 1) return null
         val c = label[0]
-        return if (c in 'a'..'z' && shift) c.uppercaseChar() else c
+        return when {
+            c in 'a'..'z' -> if (shift) c.uppercaseChar() else c
+            c in 'A'..'Z' -> if (shift) c else c.lowercaseChar()
+            else -> c
+        }
     }
 
     val EXT_KEYS = setOf(

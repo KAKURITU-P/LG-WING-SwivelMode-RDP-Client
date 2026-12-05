@@ -1,13 +1,15 @@
 package com.wingrdp.pad
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 import android.content.Context
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -34,7 +36,6 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         super.onCreate(savedInstanceState)
         android.util.Log.d("WingPad", "PadActivity onCreate displayId=${DisplayCompat.displayId(this)}")
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        DisplayCompat.keepFocusOnMainDisplay(this)
         enterImmersive()
         hapticsEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getBoolean(KEY_HAPTICS, true)
@@ -71,18 +72,28 @@ class PadActivity : AppCompatActivity(), KeyboardView.Listener, TouchPadView.Lis
         if (hasFocus) enterImmersive()
     }
 
+    /**
+     * ナビバー・ステータスバーを隠す。フォーカス可能なウィンドウでないと効かない。
+     * onCreate の時点ではまだビューがウィンドウに付いておらず失敗するので、
+     * 付いた後に実行する。
+     */
     private fun enterImmersive() {
+        val decor = window.decorView
+        if (!decor.isAttachedToWindow) {
+            decor.post { enterImmersive() }
+            return
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                window.setDecorFitsSystemWindows(false)
-                window.insetsController?.let { c ->
-                    c.hide(WindowInsets.Type.systemBars())
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                ViewCompat.getWindowInsetsController(decor)?.let { c ->
+                    c.hide(WindowInsetsCompat.Type.systemBars())
                     c.systemBarsBehavior =
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 }
             } else {
                 @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility =
+                decor.systemUiVisibility =
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
                     View.SYSTEM_UI_FLAG_FULLSCREEN or
                     View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
