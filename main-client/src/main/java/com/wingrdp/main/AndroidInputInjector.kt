@@ -429,17 +429,15 @@ class AndroidInputInjector(private val context: Context) {
      * 印字された文字が分かっているキー。Android 側はこの仮想キーボードを US 配列として解釈するので、
      * 文字 → US 配列のキーで送ればパッドの配列に依らず正しい文字になる。
      */
-    fun onPrintedKey(cp: Int, down: Boolean, ctrl: Boolean, alt: Boolean, win: Boolean) {
-        if (state() != State.READY) return
-        val target = hid ?: return
-        // 円記号は US 配列に無い。日本語 IME 下ではバックスラッシュキーが円記号になるのでそれを使う
-        val chars = Character.toChars(cp)
-        val c = if (cp == 0xFFE5 || cp == 0xA5) '\\' else chars.first()
-        val mapped = charToKey(c) ?: return
+    /** @return 仮想キーボードで打てた場合 true。false なら呼び出し側が別の手段で送る */
+    fun onPrintedKey(cp: Int, down: Boolean, ctrl: Boolean, alt: Boolean, win: Boolean): Boolean {
+        if (state() != State.READY || hid == null) return false
+        val c = Character.toChars(cp).first()
+        val mapped = charToKey(c) ?: return false
         val usage = keycodeToUsage(mapped.first)
-        if (usage != 0) {
-            target.key(usage, down, hidMods(ctrl, mapped.second, alt, win))
-        }
+        if (usage == 0) return false
+        hid?.key(usage, down, hidMods(ctrl, mapped.second, alt, win))
+        return true
     }
 
     fun onTapMod(sc: Int, ext: Boolean) {
@@ -474,8 +472,9 @@ class AndroidInputInjector(private val context: Context) {
                 val mods = if (viaLayout.second) 0x02 else 0
                 hid?.key(viaLayout.first, true, mods)
                 hid?.key(viaLayout.first, false, mods)
+                return
             }
-            return
+            // キーが無い文字（￥ など）は下の直接入力に落ちる
         }
         val mapped = charToKey(char)
         if (mapped != null) {

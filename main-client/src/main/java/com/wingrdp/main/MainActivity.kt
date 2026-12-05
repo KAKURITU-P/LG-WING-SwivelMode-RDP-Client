@@ -1021,10 +1021,12 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         try {
             when (o.optString("t")) {
                 "key" -> if (o.has("cp")) {
-                    androidInjector.onPrintedKey(
+                    val typed = androidInjector.onPrintedKey(
                         o.optInt("cp"), o.optBoolean("down"),
                         o.optInt("c") == 1, o.optInt("a") == 1, o.optInt("w") == 1,
                     )
+                    // 仮想キーボードに無い文字は、押すときに 1 回だけ直接入力する
+                    if (!typed && o.optBoolean("down")) androidInjector.onUnicode(o.optInt("cp"))
                 } else {
                     androidInjector.onKey(
                         o.optInt("sc"), o.optBoolean("down"), o.optInt("e") == 1,
