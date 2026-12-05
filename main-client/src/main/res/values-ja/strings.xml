@@ -55,7 +55,7 @@
     <string name="update_error_title">更新を確認できません</string>
     <string name="update_error_message">インターネット接続を確認して、後でもう一度お試しください。</string>
     <string name="ok">OK</string>
-    <string name="open_source_licenses">オープンソースライセンス</string>
+    <string name="third_party_licenses">サードパーティライセンス</string>
     <string name="swivel_connected_hint">RDPに接続しました。スイベルして、下画面のWingRDP Inputをお使いください。</string>
     <string name="settings_title">詳細設定</string>
     <string name="settings_ui_language">表示言語</string>
@@ -103,15 +103,15 @@
     <string name="backup_imported">接続先プリセットを %1$d 件読み込みました。</string>
     <string name="backup_password_hint">このバックアップにはパスワードが含まれていません。読み込み後、接続フォームで再入力してください。</string>
     <string name="backup_error">バックアップの処理に失敗しました: %1$s</string>
-    <string name="android_input_heading">Android操作（実験的機能）</string>
+    <string name="android_input_heading">Android操作</string>
     <string name="android_input_off">Android操作: OFF</string>
     <string name="android_input_on">Android操作: ON</string>
     <string name="android_input_shizuku_missing">Shizukuが未導入または起動していません</string>
     <string name="android_input_permission">Shizukuの権限を許可する</string>
     <string name="android_input_error">Shizukuエラー: %1$s</string>
-    <string name="android_input_hint">実験的機能: WingPadからこのAndroid端末を操作します。入力を受け付けるのは正規WingPadだけです。もう一度押すとOFFになります。RDPとは同時に使えません。</string>
+    <string name="android_input_hint">WingPadからこのAndroid端末を操作します。ONの間はWingPadのキーボードがUS配列になり、半角/全角キーと￥キーは使えません。もう一度押すとOFFになります。RDP接続中にONにすると接続を切断します。</string>
     <string name="cursor_overlay_permission_needed">Androidカーソルを表示するにはオーバーレイ権限が必要です</string>
-    <string name="log_android_input_armed">Android操作をONにしました（Shizuku・実験的）</string>
+    <string name="log_android_input_armed">Android操作をONにしました（Shizuku）</string>
     <string name="log_android_input_disarmed">Android操作をOFFにしました</string>
     <string name="log_android_input_trusted">正規WingPadが接続しました（信頼済み）</string>
 </resources>

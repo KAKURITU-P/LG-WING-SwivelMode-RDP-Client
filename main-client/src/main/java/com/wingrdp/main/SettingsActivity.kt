@@ -268,7 +268,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         root.addView(updateButton)
         root.addView(actionButton(
-            getString(R.string.open_source_licenses), {
+            getString(R.string.third_party_licenses), {
                 AppInfoDialogs.showThirdPartyLicenses(this@SettingsActivity)
             }, alt = true,
         ))

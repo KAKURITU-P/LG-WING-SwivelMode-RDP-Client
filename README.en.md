@@ -34,7 +34,7 @@ Open **Settings** in the Display app to change:
 - **Theme**: follow device / dark / light. Applied to both Display and WingRDP Input.
 - **Auto-launch input app**: add apps via **Add**, then choose from the default or your added apps; the default launches WingRDP Input
 - **Backup**: export/import connection presets (including port, domain and resolution) and the settings above as JSON
-- **App info**: **Check for updates** and **Open source licenses** live here
+- **App info**: **Check for updates** and **Third-party licenses** live here
 
 **Connect** and **Save settings & return** use a light-blue primary button. Use **Back without saving** to discard changes.
 
@@ -73,16 +73,18 @@ See [RELEASE_NOTICE.md](RELEASE_NOTICE.md) for the migration steps when moving t
 - **Haptics ON/OFF**: Toggle keyboard and touchpad vibration.
 - **Disconnect**: End the RDP session.
 
-## Android control mode (experimental)
+## Android control mode
 
-Use [Shizuku](https://shizuku.rikka.app/) to control the Android device itself from the WingPad keyboard and touchpad. This is an experimental feature separate from RDP.
+Use [Shizuku](https://shizuku.rikka.app/) to control the Android device itself from the WingPad keyboard and touchpad. It is separate from RDP.
 
 - Install and start Shizuku beforehand.
-- In Display, tap **Android control (experimental)** to turn it on. It stays on until you tap it again (it also turns off when the RDP session or the Input app disconnects).
+- In Display, tap **Android control** to turn it on. It stays on until you tap it again (it also turns off when the Input app disconnects or an RDP session starts).
 - While it is on, the official WingRDP Input looks to the device like a **physical USB mouse and keyboard**. Android draws its own pointer, and tapping a text field does not bring up the soft keyboard (Gboard and similar).
+- While it is on, the Input keyboard switches to the **US layout** (and returns to the layout chosen in settings when off). The device has no JIS layout for physical keyboards and always resolves attached keyboards as US. RDP sessions keep the usual layout.
+- Because of that, the half/full-width and yen keys are not available during Android control. Switch the Japanese input method on the device itself.
+- Only the official WingRDP Input can control Android. Display receives input through a signature-protected Binder service, so a custom Input connected over TCP can control RDP only.
 - On devices where the virtual devices cannot be created, it falls back to the previous method, which shows an arrow pointer and needs the overlay permission (granted through Shizuku when possible; otherwise the "Display over other apps" settings screen opens).
-- Only the official WingRDP Input can inject. Display receives input through a signature-protected Binder service, so a custom Input connected over TCP can control RDP only, not Android.
-- Some keys or coordinates may not be injectable depending on the device and OS version. Treat it as experimental.
+- Some keys or coordinates may not be injectable depending on the device and OS version.
 
 ## Check for updates
 
@@ -119,6 +121,6 @@ Tap **Settings → App info → Check for updates** in the Display app. If a new
 - To build a custom Input app, see the [input protocol specification and Kotlin sample](docs/INPUT_PROTOCOL.md). Select it as the auto-launch app in Settings, or launch it manually; it connects to Display directly.
 - Archived per-version release notes are collected in [docs/release-notes](docs/release-notes/README.md).
 
-## Open-source licenses
+## Third-party licenses
 
-Open the Display app's connection form and tap **Open source licenses** to view the full license texts bundled for FreeRDP and OpenSSL. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for versions and license details.
+Open the Display app's connection form and tap **Third-party licenses** to view the full license texts bundled for FreeRDP and OpenSSL. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for versions and license details.

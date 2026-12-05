@@ -83,7 +83,7 @@ object AppInfoDialogs {
         }
         val scroll = ScrollView(activity).apply { addView(content) }
         AlertDialog.Builder(activity)
-            .setTitle(R.string.open_source_licenses)
+            .setTitle(R.string.third_party_licenses)
             .setView(scroll)
             .setPositiveButton(R.string.ok, null)
             .show()
