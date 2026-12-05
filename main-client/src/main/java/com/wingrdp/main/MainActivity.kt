@@ -1020,11 +1020,18 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
     private fun handleAndroidInputEvent(o: JSONObject) {
         try {
             when (o.optString("t")) {
-                "key" -> androidInjector.onKey(
-                    o.optInt("sc"), o.optBoolean("down"), o.optInt("e") == 1,
-                    o.optInt("c") == 1, o.optInt("s") == 1,
-                    o.optInt("a") == 1, o.optInt("w") == 1,
-                )
+                "key" -> if (o.has("cp")) {
+                    androidInjector.onPrintedKey(
+                        o.optInt("cp"), o.optBoolean("down"),
+                        o.optInt("c") == 1, o.optInt("a") == 1, o.optInt("w") == 1,
+                    )
+                } else {
+                    androidInjector.onKey(
+                        o.optInt("sc"), o.optBoolean("down"), o.optInt("e") == 1,
+                        o.optInt("c") == 1, o.optInt("s") == 1,
+                        o.optInt("a") == 1, o.optInt("w") == 1,
+                    )
+                }
                 "unicode" -> androidInjector.onUnicode(o.optInt("cp"))
                 "mouse" -> androidInjector.onMouse(o.optInt("dx"), o.optInt("dy"))
                 "tap" -> androidInjector.onTap(o.optString("btn"))

@@ -36,6 +36,20 @@ data class KeyDef(
  */
 object KeyLayout {
 
+    /**
+     * キーに印字された文字。文字キーでなければ null。
+     * RDP 先の Windows はスキャンコードで正しく受け取れるが、Android 操作では配列の解釈が違うため、
+     * この文字を使って送る。英字は Shift の状態で大文字・小文字を決める（記号はラベルのまま）。
+     */
+    fun printedChar(label: String, shift: Boolean): Char? {
+        if (label == "Space") return ' '
+        // JIS 配列の上段の長いマイナスキー
+        if (label == "ー") return '-'
+        if (label.length != 1) return null
+        val c = label[0]
+        return if (c in 'a'..'z' && shift) c.uppercaseChar() else c
+    }
+
     val EXT_KEYS = setOf(
         0x47, 0x48, 0x49, 0x4B, 0x4D, 0x4F, 0x50, 0x51, 0x52, 0x53,
         0x5B, 0x5C, 0x5D,
@@ -199,8 +213,9 @@ object KeyLayout {
 
     private val symbolRowZ = listOf(
         symbol("\"", 0x03, true), symbol("'", 0x08, true),
-        symbol(":", 0x34), symbol(";", 0x33),
-        symbol("!", 0x02, true), symbol("?", 0x35, true),
+        symbol(":", 0x28), symbol(";", 0x27),
+        // JIS: ':' / ';' の Shift は '*' / '+'。'!' と '?' は数字・長押しにもあるので置き換える
+        symbol("*", 0x28, true), symbol("+", 0x27, true),
         KeyDef("BS", 0x0E, 1.45f),
     )
 

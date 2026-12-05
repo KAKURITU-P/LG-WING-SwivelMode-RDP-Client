@@ -425,6 +425,23 @@ class AndroidInputInjector(private val context: Context) {
         injectKey(code, sc, down, modsMeta(ctrl, shift, alt, win))
     }
 
+    /**
+     * 印字された文字が分かっているキー。Android 側はこの仮想キーボードを US 配列として解釈するので、
+     * 文字 → US 配列のキーで送ればパッドの配列に依らず正しい文字になる。
+     */
+    fun onPrintedKey(cp: Int, down: Boolean, ctrl: Boolean, alt: Boolean, win: Boolean) {
+        if (state() != State.READY) return
+        val target = hid ?: return
+        // 円記号は US 配列に無い。日本語 IME 下ではバックスラッシュキーが円記号になるのでそれを使う
+        val chars = Character.toChars(cp)
+        val c = if (cp == 0xFFE5 || cp == 0xA5) '\\' else chars.first()
+        val mapped = charToKey(c) ?: return
+        val usage = keycodeToUsage(mapped.first)
+        if (usage != 0) {
+            target.key(usage, down, hidMods(ctrl, mapped.second, alt, win))
+        }
+    }
+
     fun onTapMod(sc: Int, ext: Boolean) {
         if (state() != State.READY) return
         val code = scancodeToKeyCode(sc, ext)

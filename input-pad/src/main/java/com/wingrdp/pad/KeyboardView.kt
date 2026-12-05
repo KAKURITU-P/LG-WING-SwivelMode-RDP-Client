@@ -22,7 +22,8 @@ class KeyboardView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     interface Listener {
-        fun onKey(scancode: Int, mods: Mods, ext: Boolean)
+        /** [printed] はキーに印字された文字（無ければ null） */
+        fun onKey(scancode: Int, mods: Mods, ext: Boolean, printed: Char?)
         fun onUnicode(codePoint: Int)
 
         fun onModTap(scancode: Int, ext: Boolean)
@@ -390,7 +391,7 @@ class KeyboardView @JvmOverloads constructor(
                     alt = mods.alt,
                     win = mods.win,
                 )
-                listener?.onKey(key.scancode, sendMods, ext)
+                listener?.onKey(key.scancode, sendMods, ext, KeyLayout.printedChar(key.label, sendMods.shift))
                 if (key.scancode == CAPS_LOCK_SCANCODE) capsLockOn = !capsLockOn
                 mods.shift = false
                 mods.alt = false
@@ -408,7 +409,7 @@ class KeyboardView @JvmOverloads constructor(
             override fun run() {
                 val cur = currentKey()
                 if (cur != null && cur.scancode == sc && pressedRow >= 0) {
-                    listener?.onKey(sc, mods, sc in KeyLayout.EXT_KEYS)
+                    listener?.onKey(sc, mods, sc in KeyLayout.EXT_KEYS, KeyLayout.printedChar(cur.label, mods.shift))
                     handler.postDelayed(this, REPEAT_INTERVAL)
                 }
             }
@@ -434,7 +435,10 @@ class KeyboardView @JvmOverloads constructor(
             if (cur != null && cur.scancode == baseSc && pressedRow >= 0) {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 symFired = true
-                listener?.onKey(symSc, Mods(shift = symShift), ext)
+                listener?.onKey(
+                    symSc, Mods(shift = symShift), ext,
+                    KeyLayout.printedChar(key.symLabel ?: "", false),
+                )
                 mods.shift = false
                 mods.alt = false
                 mods.win = false

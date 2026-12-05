@@ -9,13 +9,15 @@ object EventJson {
     fun hello(displayTouchEnabled: Boolean): String =
         """{"t":"hello","app":"wingpad","v":1,"displayTouch":$displayTouchEnabled}"""
 
-    fun key(sc: Int, down: Boolean, mods: Mods, ext: Boolean): String {
+    /** [printed] はキーに印字された文字（あれば cp として添える）。Android 操作側はこちらを使う */
+    fun key(sc: Int, down: Boolean, mods: Mods, ext: Boolean, printed: Char? = null): String {
         val c = if (mods.ctrl) 1 else 0
         val s = if (mods.shift) 1 else 0
         val a = if (mods.alt) 1 else 0
         val w = if (mods.win) 1 else 0
         val e = if (ext) 1 else 0
-        return """{"t":"key","sc":$sc,"down":$down,"c":$c,"s":$s,"a":$a,"w":$w,"e":$e}"""
+        val cp = printed?.let { ""","cp":${it.code}""" } ?: ""
+        return """{"t":"key","sc":$sc,"down":$down,"c":$c,"s":$s,"a":$a,"w":$w,"e":${e}${cp}}"""
     }
 
     fun unicode(codePoint: Int): String = """{"t":"unicode","cp":$codePoint}"""
