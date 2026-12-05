@@ -58,7 +58,13 @@ class PadInputService : Service() {
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
+    override fun onCreate() {
+        super.onCreate()
+        running = this
+    }
+
     override fun onDestroy() {
+        if (running === this) running = null
         thread.quitSafely()
         clients.clear()
         super.onDestroy()
@@ -75,7 +81,16 @@ class PadInputService : Service() {
         }
     }
 
+    /** 接続中のパッド全員に設定を送り直す（Android 操作の ON/OFF で配列を切り替えるときに使う） */
     companion object {
+        @Volatile
+        private var running: PadInputService? = null
+
+        fun pushConfig() {
+            val service = running ?: return
+            service.handler.post { service.clients.forEach { service.sendConfig(it) } }
+        }
+
         const val ACTION = "com.wingrdp.main.PAD_INPUT"
         const val MSG_REGISTER = 1
         const val MSG_UNREGISTER = 2

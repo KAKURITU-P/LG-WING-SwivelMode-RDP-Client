@@ -135,11 +135,19 @@ object AppSettings {
         ).commit()
 
     /** Sent to the input client immediately after it connects. */
+    /**
+     * Android 操作モード中は true にし、パッドを US 配列に切り替える。
+     * Wing は物理キーボード用の JIS 配列を持たず、仮想キーボードは常に US として解釈されるため。
+     * RDP のときはユーザーの設定（JIS / US）のまま。プロセス内の一時状態で、保存はしない。
+     */
+    @Volatile
+    var forceUsKeyboard: Boolean = false
+
     fun configJson(context: Context): String = JSONObject().apply {
         put("t", "config")
         put("v", 1)
         put("uiLanguage", uiLanguage(context))
-        put("keyboardLayout", keyboardLayout(context))
+        put("keyboardLayout", if (forceUsKeyboard) LAYOUT_US else keyboardLayout(context))
         put("theme", theme(context))
         put("cursorSpeed", cursorSpeed(context).toDouble())
     }.toString()

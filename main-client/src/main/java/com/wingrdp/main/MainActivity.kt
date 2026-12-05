@@ -953,6 +953,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
 
     private fun armAndroidInput() {
         androidInjector.resetCursor()
+        AppSettings.forceUsKeyboard = true
+        PadInputService.pushConfig()
         androidInputArmed = true
         cursorOverlay.setSuppressed(true)
         appendLog(getString(R.string.log_android_input_armed))
@@ -1011,6 +1013,8 @@ class MainActivity : AppCompatActivity(), InputServer.Listener, FreerdpSession.L
         if (!androidInputArmed) return
         androidInputArmed = false
         androidInjector.releaseAll()
+        AppSettings.forceUsKeyboard = false
+        PadInputService.pushConfig()
         cursorOverlay.setSuppressed(false)
         refreshAndroidInputButton()
         // 期待せず OFF になったときに原因を追えるよう、理由を残す
